@@ -2152,6 +2152,24 @@ def test_asciidoc_headerless():
     assert_equal(expected, result)
 
 
+def test_asciidoc_with_none_colalign():
+    "Output: asciidoc with disabled column alignment"
+    expected = "\n".join(
+        [
+            '[cols="<11,>11",options="header"]',
+            "|====",
+            "| strings |   numbers",
+            "| spam |   41.9999",
+            "| eggs |       451",
+            "|====",
+        ]
+    )
+    result = tabulate(
+        _test_table, _test_table_headers, tablefmt="asciidoc", colalign=(None, "right")
+    )
+    assert_equal(expected, result)
+
+
 def test_psql():
     "Output: psql with headers"
     expected = "\n".join(
