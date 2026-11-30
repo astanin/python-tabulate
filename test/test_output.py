@@ -108,6 +108,14 @@ def test_plain_maxcolwidth_autowraps():
     assert_equal(expected, result)
 
 
+def test_maxcolwidth_preserves_blank_lines_inside_cells():
+    table = [["paragraph one\n\nparagraph two", "note"]]
+    result = tabulate(table, tablefmt="grid", maxcolwidths=[9, None])
+    expected = tabulate([["paragraph\none\n\nparagraph\ntwo", "note"]], tablefmt="grid")
+
+    assert_equal(expected, result)
+
+
 def test_plain_maxcolwidth_autowraps_with_sep():
     "Output: maxcolwidth will result in autowrapping longer cells and separating line"
     table = [

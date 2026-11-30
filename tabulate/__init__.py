@@ -1655,11 +1655,7 @@ def _wrap_text_to_colwidths(
                         else str(_type(cell, numparse)(cell))
                     )
                 )
-                wrapped = [
-                    "\n".join(wrapper.wrap(line))
-                    for line in casted_cell.splitlines()
-                    if line.strip() != ""
-                ]
+                wrapped = ["\n".join(wrapper.wrap(line)) for line in casted_cell.splitlines()]
                 new_row.append("\n".join(wrapped))
             else:
                 new_row.append(cell)
