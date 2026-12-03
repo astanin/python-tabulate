@@ -850,10 +850,8 @@ characters.
 
 Multiline cells are supported for data rows and for header rows.
 
-Further automatic line breaks are not inserted. Of course, some output
-formats such as latex or html handle automatic formatting of the cell
-content on their own, but for those that don't, the newline characters
-in the input cell text are the only means to break a line in cell text.
+Line breaks can come from the input text or the automatic wrapping options
+described below.
 
 Note that some output formats (e.g. simple, or plain) do not represent
 row delimiters, so that the representation of multiline cells in such
@@ -1021,7 +1019,10 @@ spam
 
 ```
 
-Multiline cells are not well-supported for the other table formats.
+The `latex`, `latex_booktabs`, and `latex_longtable` formats use LaTeX's
+built-in `\shortstack` for multiline cells. Both explicit line breaks and
+those inserted by `maxcolwidths` or `maxheadercolwidths` render inside the
+same table cell.
 
 ### Automating Multilines
 While tabulate supports data passed in with multilines entries explicitly provided,

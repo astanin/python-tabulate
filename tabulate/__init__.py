@@ -242,9 +242,11 @@ def _moin_row_with_attrs(celltag, cell_values, colwidths, colaligns, header=""):
     return "".join(values_with_attrs) + "||"
 
 
+_LATEX_ALIGNMENTS = {"left": "l", "right": "r", "center": "c", "decimal": "r"}
+
+
 def _latex_line_begin_tabular(colwidths, colaligns, booktabs=False, longtable=False):
-    alignment = {"left": "l", "right": "r", "center": "c", "decimal": "r"}
-    tabular_columns_fmt = "".join([alignment.get(a, "l") for a in colaligns])
+    tabular_columns_fmt = "".join(_LATEX_ALIGNMENTS.get(a, "l") for a in colaligns)
     return "\n".join(
         [
             ("\\begin{tabular}{" if not longtable else "\\begin{longtable}{")
@@ -324,7 +326,23 @@ LATEX_ESCAPE_RULES = {
 }
 
 
-_latex_row = DataRow("", "&", "\\\\", LATEX_ESCAPE_RULES)
+_LATEX_TRANSLATION = str.maketrans(LATEX_ESCAPE_RULES)
+_latex_raw_row = DataRow("", "&", "\\\\", {})
+
+
+def _latex_row(padded_cells, _colwidths, colaligns):
+    cells = []
+    for index, cell in enumerate(padded_cells):
+        cell = cell.translate(_LATEX_TRANSLATION)
+        if "\n" in cell or "\r" in cell:
+            align = colaligns[index] if index < len(colaligns) else "left"
+            alignment = _LATEX_ALIGNMENTS.get(align, "l")
+            lines = cell.strip(" ").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+            # Group each line so a leading '[' is treated as text after a break.
+            stack = r"\\".join(f"{{{line}}}" for line in lines)
+            cell = rf" \shortstack[{alignment}]{{{stack}}} "
+        cells.append(cell)
+    return _build_simple_row(cells, _latex_raw_row)
 
 
 GITHUB_ESCAPE_RULES = {r"|": r"\|"}
@@ -650,8 +668,8 @@ _table_formats = {
         linebelowheader=Line("\\hline", "", "", ""),
         linebetweenrows=None,
         linebelow=Line("\\hline\n\\end{tabular}", "", "", ""),
-        headerrow=DataRow("", "&", "\\\\", {}),
-        datarow=DataRow("", "&", "\\\\", {}),
+        headerrow=_latex_raw_row,
+        datarow=_latex_raw_row,
         padding=1,
         with_header_hide=None,
     ),
@@ -749,8 +767,6 @@ multiline_formats = {
 #       - mediawiki: Replace \n with <br>
 #       - moinmoin: TBD
 #       - html: Replace \n with <br>
-#       - latex*: Use "makecell" package: In header, replace X\nY with
-#         \thead{X\\Y} and in data row, replace X\nY with \makecell{X\\Y}
 #       - tsv: TBD
 #       - textile: Replace \n with <br/> (must be well-formed XML)
 
