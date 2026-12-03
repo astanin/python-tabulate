@@ -2767,6 +2767,34 @@ def test_latex_booktabs_headerless():
     assert_equal(expected, result)
 
 
+@mark.parametrize(
+    ("tablefmt", "environment"),
+    [("latex", "tabular"), ("latex_booktabs", "tabular"), ("latex_longtable", "longtable")],
+)
+def test_latex_wrapped_cells(tablefmt, environment):
+    result = tabulate(
+        [["alpha & beta", 41.5]],
+        headers=["long heading", "value"],
+        tablefmt=tablefmt,
+        maxcolwidths=[7, None],
+        maxheadercolwidths=[8, None],
+        floatfmt=".2f",
+    )
+
+    assert result.splitlines()[0] == rf"\begin{{{environment}}}{{lr}}"
+    assert r"\shortstack[l]{{long}\\{heading}}" in result
+    (data_row,) = [line for line in result.splitlines() if "alpha" in line]
+    assert r"\shortstack[l]{{alpha \&}\\{beta}}" in data_row
+    assert data_row.endswith(r"41.50 \\")
+
+
+def test_latex_escapes_multiline_cells():
+    result = tabulate([["first_\r\n[label] and 10%"]], tablefmt="latex", stralign="right")
+
+    assert result.splitlines()[0] == r"\begin{tabular}{r}"
+    assert r"\shortstack[r]{{first\_}\\{[label] and 10\%}}" in result
+
+
 def test_textile():
     "Output: textile without header"
     result = tabulate(_test_table, tablefmt="textile")
