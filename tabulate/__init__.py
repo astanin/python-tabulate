@@ -328,6 +328,7 @@ _latex_row = DataRow("", "&", "\\\\", LATEX_ESCAPE_RULES)
 
 
 GITHUB_ESCAPE_RULES = {r"|": r"\|"}
+ORGTBL_ESCAPE_RULES = {"|": r"\vert{}"}
 
 
 def _rst_escape_first_column(rows, headers):
@@ -535,8 +536,8 @@ _table_formats = {
         linebelowheader=Line("|", "-", "+", "|"),
         linebetweenrows=None,
         linebelow=None,
-        headerrow=DataRow("|", "|", "|"),
-        datarow=DataRow("|", "|", "|"),
+        headerrow=DataRow("|", "|", "|", ORGTBL_ESCAPE_RULES),
+        datarow=DataRow("|", "|", "|", ORGTBL_ESCAPE_RULES),
         padding=1,
         with_header_hide=None,
     ),

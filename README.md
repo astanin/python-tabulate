@@ -512,7 +512,8 @@ format:
 
 `orgtbl` follows the conventions of Emacs
 [org-mode](http://orgmode.org/manual/Tables.html), and is editable also
-in the minor orgtbl-mode. Hence its name:
+in the minor orgtbl-mode. Vertical bars inside cell values and headers are
+escaped as `\vert{}` so that they do not create extra columns. For example:
 
 ```pycon
 >>> print(tabulate(table, headers, tablefmt="orgtbl"))

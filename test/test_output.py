@@ -2114,6 +2114,20 @@ def test_orgtbl():
     assert_equal(expected, result)
 
 
+@mark.parametrize("headers", [[], ["left|right", "value"]])
+@mark.parametrize("value", ["a|b", "a|b\nc|d"])
+def test_orgtbl_escapes_cell_delimiters(headers, value):
+    result = tabulate([[value, "*bold*"]], headers=headers, tablefmt="orgtbl")
+    data_lines = [line for line in result.splitlines() if "+" not in line]
+    assert all(line.count("|") == 3 for line in data_lines)
+    assert r"a\vert{}b" in result
+    assert "*bold*" in result
+    if headers:
+        assert r"left\vert{}right" in result
+    if "\n" in value:
+        assert r"c\vert{}d" in result
+
+
 def test_orgtbl_headerless():
     "Output: orgtbl without headers"
     expected = "\n".join(["| spam |  41.9999 |", "| eggs | 451      |"])
