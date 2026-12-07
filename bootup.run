@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+
+# Format a small CSV purchase list using the source CLI.
+printf '%s\n' 'Item,Qty,Price' 'Coffee,2,4.50' 'Tea,1,3.00' |
+    python3 -m tabulate -r csv -1 -f rounded_grid

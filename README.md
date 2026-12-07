@@ -1168,6 +1168,10 @@ OUTPUT:
 -o FILE, --output FILE    print table to FILE (default: stdout)
 ```
 
+Run it now, within your browser:
+
+https://env.now/bash+python/gh/astanin/python-tabulate?entrypoint=bootup.run
+
 Performance considerations
 --------------------------
 
