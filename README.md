@@ -1170,7 +1170,7 @@ OUTPUT:
 
 Run it now, within your browser:
 
-https://env.now/bash+python/gh/astanin/python-tabulate?entrypoint=bootup.run
+[![Run now on env.now](https://env.now/badges/run-now.svg)](https://env.now/bash+python/gh/astanin/python-tabulate?entrypoint=bootup.run)
 
 Performance considerations
 --------------------------
