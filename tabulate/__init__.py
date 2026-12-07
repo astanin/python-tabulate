@@ -793,6 +793,12 @@ _ansi_escape_pat = rf"""
         [\x20-\x2f]*  # intermediate bytes
         [\x40-\x7e]   # final byte
     |
+        # escape sequences with intermediate bytes (ECMA-35 nF)
+        {_esc}[\x20-\x2f]+[\x30-\x7e]
+    |
+        # shift out / shift in
+        [\x0e\x0f]
+    |
         # terminal hyperlinks
         {_osc}8;        # OSC opening
         (\w+=\w+:?)*    # key=value params list (submatch 2)
@@ -1091,7 +1097,7 @@ def _strip_ansi(s):
     if isinstance(s, str):
         return _ansi_codes.sub(r"\4", s)
     else:  # a bytestring
-        return _ansi_codes_bytes.sub(r"\4", s)
+        return _ansi_codes_bytes.sub(rb"\4", s)
 
 
 def _visible_width(s):
@@ -1319,6 +1325,8 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
     if valtype is str:
         return f"{val}"
     elif valtype is int:
+        if isinstance(val, bytes) and _ansi_codes_bytes.search(val):
+            val = _to_str(val)
         if isinstance(val, str):
             val_striped = val.encode("unicode_escape").decode("utf-8")
             colored = re.search(r"(\\[xX]+[0-9a-fA-F]+\[\d+[mM]+)([0-9.]+)(\\.*)$", val_striped)
@@ -1339,6 +1347,7 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
     elif valtype is float:
         is_a_colored_number = has_invisible and isinstance(val, (str, bytes))
         if is_a_colored_number:
+            val = _to_str(val)
             raw_val = _strip_ansi(val)
             try:
                 formatted_val = format(float(raw_val), floatfmt)
