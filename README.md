@@ -1170,7 +1170,9 @@ OUTPUT:
 
 Run it now, within your browser:
 
-[![Run now on env.now](https://env.now/badges/run-now.svg)](https://env.now/bash+python/gh/astanin/python-tabulate?entrypoint=bootup.run)
+[![Run now on env.now](https://env.now/badges/run-now.svg)](https://env.now/bash+python/gh/astanin/python-tabulate?entrypoint=tabulate/cli.py)
+
+Paste whitespace-separated rows, then press Ctrl+D to format them.
 
 Performance considerations
 --------------------------
