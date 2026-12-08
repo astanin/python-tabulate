@@ -110,3 +110,28 @@ def test_blessed_shift_reset_wrapping(monkeypatch, width, wrapped):
 @pytest.mark.parametrize("text", ["literal (B)", "literal $B", "a\tb\nc", "\x1b(", "\x1b$("])
 def test_control_matching_preserves_other_text(text):
     assert t._strip_ansi(text) == text
+
+
+@pytest.mark.parametrize("reset", ["\x1b(B\x1b[m", "\x1b[m\x0f"])
+@pytest.mark.parametrize("number", ["123", "-1.25"])
+@pytest.mark.parametrize("as_bytes", [False, True])
+def test_blessed_numbers_keep_format_when_column_width_is_set(
+    monkeypatch, reset, number, as_bytes
+):
+    monkeypatch.setattr(t, "WIDE_CHARS_MODE", False)
+    colored = "\x1b[32m" + number + reset
+    value = colored.encode("ascii") if as_bytes else colored
+    options = {"tablefmt": "grid", "floatfmt": ".1f", "intfmt": "04d"}
+    expected = t.tabulate([[value]], **options)
+
+    assert t.tabulate([[value]], maxcolwidths=2, **options) == expected
+
+
+@pytest.mark.parametrize("text, expected_text", [("123", "12\n3"), ("False", "Fa\nls\ne")])
+def test_blessed_values_wrap_as_text_when_numparse_is_disabled(monkeypatch, text, expected_text):
+    monkeypatch.setattr(t, "WIDE_CHARS_MODE", False)
+    value = "\x1b[32m" + text + "\x1b[m\x0f"
+    result = t.tabulate([[value]], tablefmt="grid", maxcolwidths=2, disable_numparse=True)
+    expected = t.tabulate([[expected_text]], tablefmt="grid", disable_numparse=True)
+
+    assert t._strip_ansi(result) == expected

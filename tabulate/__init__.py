@@ -1646,23 +1646,29 @@ def _wrap_text_to_colwidths(
                 continue
 
             if width is not None:
+                ansi_codes = _ansi_codes_bytes if isinstance(cell, bytes) else _ansi_codes
+                if isinstance(cell, (str, bytes)) and ansi_codes.search(cell):
+                    if _type(cell, numparse=numparse) in (int, float):
+                        # Like plain numbers, format these later without wrapping.
+                        new_row.append(cell)
+                        continue
+                    # Preserve the original text and its terminal formatting.
+                    casted_cell = _to_str(cell)
+                else:
+                    # Cast based on our internal type handling.
+                    casted_cell = (
+                        missingval
+                        if cell is None
+                        else (
+                            str(cell)
+                            if cell == "" or _isnumber(cell)
+                            else str(_type(cell, numparse)(cell))
+                        )
+                    )
                 wrapper = _CustomTextWrap(
                     width=width,
                     break_long_words=break_long_words,
                     break_on_hyphens=break_on_hyphens,
-                )
-                # Cast based on our internal type handling. Any future custom
-                # formatting of types (such as datetimes) may need to be more
-                # explicit than just `str` of the object. Also doesn't work for
-                # custom floatfmt/intfmt, nor with any missing/blank cells.
-                casted_cell = (
-                    missingval
-                    if cell is None
-                    else (
-                        str(cell)
-                        if cell == "" or _isnumber(cell)
-                        else str(_type(cell, numparse)(cell))
-                    )
                 )
                 wrapped = [
                     "\n".join(wrapper.wrap(line))
