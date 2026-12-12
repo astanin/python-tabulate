@@ -1,5 +1,6 @@
 """Command-line interface for tabulate."""
 
+from contextlib import nullcontext
 from functools import partial
 import re
 import sys
@@ -162,7 +163,7 @@ def _main():
         sys.exit(3)
     # format all input files
     files = [sys.stdin] if not args else args
-    with sys.stdout if outfile == "-" else open(outfile, "w") as out:
+    with nullcontext(sys.stdout) if outfile == "-" else open(outfile, "w") as out:
         for f in files:
             if f == "-":
                 f = sys.stdin

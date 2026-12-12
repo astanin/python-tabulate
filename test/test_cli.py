@@ -13,17 +13,10 @@ from tabulate.cli import _main
 from common import assert_equal
 
 
-class _UnclosableStringIO(io.StringIO):
-    """StringIO that ignores close() so getvalue() works after a 'with' block."""
-
-    def close(self):
-        pass  # _main does `with sys.stdout as out:`, which would close a plain StringIO
-
-
 def run_main_in_process(args, input_text=None):
     """Call _main() in-process, capturing stdout. Returns the captured output."""
     stdin = io.StringIO(input_text) if input_text is not None else sys.stdin
-    stdout = _UnclosableStringIO()
+    stdout = io.StringIO()
     with (
         patch("sys.argv", ["tabulate"] + args),
         patch("sys.stdin", stdin),
