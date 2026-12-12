@@ -1348,9 +1348,9 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
         else:
             if isinstance(val, str) and "," in val:
                 val = val.replace(",", "")  # handle thousands-separators
-            if isinstance(val, Decimal):
-                return format(val, floatfmt)
             try:
+                if isinstance(val, Decimal):
+                    return format(val, floatfmt)
                 return format(float(val), floatfmt)
             except (ValueError, TypeError):
                 return f"{val}"
