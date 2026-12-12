@@ -28,6 +28,9 @@ except ImportError:  # pragma: no cover
     )
 
 
+_DEFAULT_RSV_SEPARATOR = r"\s+"
+
+
 def _main():
     """\
     Usage: tabulate [options] [FILE ...]
@@ -100,7 +103,7 @@ def _main():
     colalign = None
     tablefmt = "simple"
     fileformat = "rsv"
-    sep = r"\s+"
+    sep = _DEFAULT_RSV_SEPARATOR
     outfile = "-"
     special_headers_values = ["firstrow", "keys"]
     for opt, value in opts:
@@ -180,7 +183,9 @@ def _main():
 
 def _read_rsv_file(fobject, sep):
     rows = fobject.readlines()
-    table = [re.split(sep, r.rstrip()) for r in rows if r.strip()]
+    # A custom separator can include trailing whitespace, such as a tab.
+    trailing = None if sep == _DEFAULT_RSV_SEPARATOR else "\r\n"
+    table = [re.split(sep, r.rstrip(trailing)) for r in rows if r.strip()]
     return table
 
 
