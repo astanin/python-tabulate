@@ -2899,6 +2899,23 @@ def test_floatfmt_multi():
     assert_equal(expected, result)
 
 
+def test_floatfmt_decimal_invalid_format_preserves_text():
+    amount = Decimal("99999998999.999980")
+    result = tabulate([[amount]], floatfmt="not-a-format", tablefmt="plain")
+    assert result == str(amount)
+
+
+def test_floatfmt_preserves_decimal_if_float_spec_is_unsupported():
+    amount = Decimal("12345.125")
+    spec = "_.2f"
+    try:
+        expected_decimal = format(amount, spec)
+    except ValueError:
+        expected_decimal = str(amount)
+    result = tabulate([[amount], [12345.125]], floatfmt=spec, tablefmt="plain")
+    assert [line.strip() for line in result.splitlines()] == [expected_decimal, "12_345.12"]
+
+
 def test_floatfmt_decimal():
     result = tabulate(
         [[Decimal("99999998999.999980"), 1234.5, 1.2345678, "inf"]],
