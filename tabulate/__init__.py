@@ -1299,6 +1299,26 @@ def _column_type(strings, has_invisible=True, numparse=True):
     return reduce(_more_generic, types, bool)
 
 
+def _replace_visible_number(value, number, formatted):
+    """Replace a contiguous numeric label while preserving ANSI sequences."""
+    if value == number:
+        return formatted
+
+    start = 0
+    for code in _ansi_codes.finditer(value):
+        end = code.start()
+        if value[start:end] == number:
+            return value[:start] + formatted + value[end:]
+        # Group 4 is the displayed text inside an OSC 8 hyperlink.
+        if code.group(4) == number:
+            label_start, label_end = code.span(4)
+            return value[:label_start] + formatted + value[label_end:]
+        start = code.end()
+    if value[start:] == number:
+        return value[:start] + formatted
+    return value
+
+
 def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
     """Format a value according to its deduced type.  Empty values are deemed valid for any type.
 
@@ -1344,7 +1364,7 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
                 formatted_val = format(float(raw_val), floatfmt)
             except (ValueError, TypeError):
                 return f"{val}"
-            return val.replace(raw_val, formatted_val)
+            return _replace_visible_number(val, raw_val, formatted_val)
         else:
             if isinstance(val, str) and "," in val:
                 val = val.replace(",", "")  # handle thousands-separators

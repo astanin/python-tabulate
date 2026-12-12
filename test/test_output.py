@@ -2848,6 +2848,23 @@ def test_intfmt_with_string_with_floats():
     assert_equal(expected, result)
 
 
+def test_floatfmt_changes_link_label_without_changing_destination():
+    opening = "\x1b]8;;https://example.org/items/12.5\x1b\\"
+    closing = "\x1b]8;;\x1b\\"
+    result = tabulate([[opening + "12.5" + closing]], floatfmt=".2f", tablefmt="plain")
+    assert result == opening + "12.50" + closing
+
+
+def test_floatfmt_changes_numeric_cell_without_changing_color():
+    result = tabulate([["\x1b[31m31\x1b[0m"], [1.25]], floatfmt=".2f", tablefmt="plain")
+    assert result.splitlines()[0] == "\x1b[31m31.00\x1b[0m"
+
+
+def test_floatfmt_preserves_regular_color():
+    result = tabulate([["\x1b[34m12.5\x1b[0m"]], floatfmt=".2f", tablefmt="plain")
+    assert result == "\x1b[34m12.50\x1b[0m"
+
+
 def test_intfmt_with_colors():
     "Regression: Align ANSI-colored values as if they were colorless."
     colortable = [
