@@ -452,6 +452,33 @@ def test_inprocess_colalign_option():
     assert "Planet" in out
 
 
+def test_inprocess_rsv_keeps_trailing_tab_fields():
+    out = run_main_in_process(
+        ["-s", r"\t", "-f", "grid"], input_text="alpha\t\tbeta\t\r\ngamma\t\tdelta\t\r\n"
+    )
+    rows = [line for line in out.splitlines() if line.startswith("|")]
+    assert [[cell.strip() for cell in row[1:-1].split("|")] for row in rows] == [
+        ["alpha", "", "beta", ""],
+        ["gamma", "", "delta", ""],
+    ]
+
+
+def test_inprocess_rsv_keeps_trailing_tab_field_from_file(tmp_path):
+    source = tmp_path / "columns.tsv"
+    source.write_bytes(b"alpha\tbeta\t\r\ngamma\tdelta\t")
+    out = run_main_in_process(["-s", r"\t", "-f", "grid", str(source)])
+    rows = [line for line in out.splitlines() if line.startswith("|")]
+    assert [[cell.strip() for cell in row[1:-1].split("|")] for row in rows] == [
+        ["alpha", "beta", ""],
+        ["gamma", "delta", ""],
+    ]
+
+
+def test_inprocess_rsv_default_ignores_trailing_whitespace():
+    out = run_main_in_process(["-f", "tsv"], input_text="alpha  beta  \t\r\n")
+    assert out.splitlines() == ["alpha\tbeta"]
+
+
 def test_inprocess_rsv_custom_headers():
     """In-process: --headers with custom column names for RSV input"""
     out = run_main_in_process(["--headers", "Planet,Radius,Mass"], input_text=sample_input())
