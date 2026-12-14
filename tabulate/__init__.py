@@ -1523,7 +1523,7 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
             uniq_keys = set()  # implements hashed lookup
             keys = []  # storage for set
             if headers == "firstrow":
-                firstdict = rows[0] if len(rows) > 0 else {}
+                firstdict = rows[0]
                 keys.extend(firstdict.keys())
                 uniq_keys.update(keys)
                 rows = rows[1:]
@@ -1540,11 +1540,7 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
                 headers = [headers.get(k, k) for k in keys]
                 headers = list(map(str, headers))
             elif headers == "firstrow":
-                if len(rows) > 0:
-                    headers = [firstdict.get(k, k) for k in keys]
-                    headers = list(map(str, headers))
-                else:
-                    headers = []
+                headers = [str(firstdict.get(k, k)) for k in keys]
             elif headers:
                 raise ValueError("headers for a list of dicts is not a dict or a keyword")
             rows = [[row.get(k) for k in keys] for row in rows]

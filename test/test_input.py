@@ -424,6 +424,12 @@ def test_list_of_dicts_firstrow():
     assert_in(result, [expected1, expected2])
 
 
+def test_list_of_dicts_firstrow_without_data_rows():
+    rows = [{"name": "Name", "qty": "Count"}]
+    expected = tabulate([], headers=["Name", "Count"], tablefmt="github")
+    assert_equal(expected, tabulate(rows, headers="firstrow", tablefmt="github"))
+
+
 def test_list_of_dicts_with_dict_of_headers():
     "Input: a dict of user headers for a list of dicts (issue #23)"
     table = [{"letters": "ABCDE", "digits": 12345}]
