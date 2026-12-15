@@ -2385,6 +2385,21 @@ def tabulate(
                 break
             elif align != "global":
                 aligns[idx] = align
+    # Expand tab characters to spaces so that column widths and padding
+    # agree with what a terminal displays.  A literal tab's width depends
+    # on the absolute column and wcswidth() reports -1 for it, which
+    # otherwise breaks alignment.  TSV output keeps tabs as separators.
+    _is_tsv = tablefmt == "tsv" or (
+        isinstance(tablefmt, TableFormat)
+        and isinstance(tablefmt.datarow, DataRow)
+        and tablefmt.datarow.sep == "\t"
+    )
+    if not _is_tsv:
+        headers = [h.expandtabs() if isinstance(h, str) else h for h in headers]
+        cols = [
+            [c.expandtabs() if isinstance(c, str) else c for c in col] for col in cols
+        ]
+
     minwidths = [width_fn(h) + min_padding for h in headers] if headers else [0] * len(cols)
     aligns_copy = aligns.copy()
     # Reset alignments in copy of alignments list to "left" for 'colon_grid' format,
