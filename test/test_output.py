@@ -3349,3 +3349,11 @@ def test_break_on_hyphens():
     expected = "h1    h2    h3\n----  ----  ----\nfoo-  bar-  foo-\nbar   bar   foo"
     result = tabulate(test_table, table_headers, maxcolwidths=5, break_on_hyphens=True)
     assert_equal(expected, result)
+
+
+def test_tab_character_alignment():
+    """Output: Tab characters in cells are expanded for alignment."""
+    result = tabulate([["a\tb", "x"], ["longer", "y"]], tablefmt="grid")
+    assert "\t" not in result
+    lines = result.splitlines()
+    assert len({len(line) for line in lines}) == 1
