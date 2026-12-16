@@ -869,7 +869,7 @@ def _isconvertible(conv, string):
     try:
         conv(string)
         return True
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         return False
 
 
@@ -918,7 +918,7 @@ def _isnumber(string):
                 # just an over/underflow
                 or (
                     not (math.isinf(float(string)) or math.isnan(float(string)))
-                    or string.lower() in ["inf", "-inf", "nan"]
+                    or string.lower().lstrip("+-") in ("inf", "infinity", "nan")
                 )
             )
         )
@@ -1319,6 +1319,11 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
     if valtype is str:
         return f"{val}"
     elif valtype is int:
+        if isinstance(val, bytes):
+            try:
+                val = val.decode("ascii")
+            except UnicodeDecodeError:
+                return str(val)
         if isinstance(val, str):
             val_striped = val.encode("unicode_escape").decode("utf-8")
             colored = re.search(r"(\\[xX]+[0-9a-fA-F]+\[\d+[mM]+)([0-9.]+)(\\.*)$", val_striped)
@@ -1342,9 +1347,12 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
             raw_val = _strip_ansi(val)
             try:
                 formatted_val = format(float(raw_val), floatfmt)
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, OverflowError):
                 return f"{val}"
-            return val.replace(raw_val, formatted_val)
+            try:
+                return val.replace(raw_val, formatted_val)
+            except TypeError:
+                return f"{val}"
         else:
             if isinstance(val, str) and "," in val:
                 val = val.replace(",", "")  # handle thousands-separators
@@ -1352,7 +1360,7 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
                 return format(val, floatfmt)
             try:
                 return format(float(val), floatfmt)
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, OverflowError):
                 return f"{val}"
     else:
         return f"{val}"
