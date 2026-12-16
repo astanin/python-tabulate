@@ -598,3 +598,31 @@ def test_github_escape_pipe_character():
     result = tabulate([["foo|bar"]], headers=("spam|eggs",), tablefmt="github")
     expected = "| spam\\|eggs   |\n|:------------|\n| foo\\|bar     |"
     assert_equal(expected, result)
+
+
+def test_float_with_huge_int_does_not_raise():
+    "Regression: mixing a float with a huge int must not raise OverflowError."
+    out = tabulate([[1.5], [10**400]])
+    assert "1.5" in out
+    assert "1000" in out
+
+
+def test_isnumber_accepts_signed_inf_and_nan_strings():
+    "Regression: float() accepts +inf/+Infinity/-inf/+nan; _isnumber should too."
+    from tabulate import _isnumber
+
+    for value in ["+inf", "+Infinity", "-inf", "-Infinity", "inf", "nan", "+nan"]:
+        assert _isnumber(value) is True, value
+    assert _isnumber("1e45678") is False
+
+
+def test_intfmt_with_bytes_values_does_not_raise():
+    "Regression: intfmt must not crash on bytes cells."
+    out = tabulate([[b"123"]], intfmt=",")
+    assert "123" in out
+
+
+def test_mixed_bytes_and_ansi_strings_does_not_raise():
+    "Regression: a bytes cell next to an ANSI-colored string must not raise TypeError."
+    out = tabulate([[b"1.2", "\x1b[31mx\x1b[0m"], [b"2.3", "y"]])
+    assert "1.2" in out
