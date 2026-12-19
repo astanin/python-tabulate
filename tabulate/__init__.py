@@ -933,7 +933,8 @@ def _isint(string, inttype=int):
     False
     """
     return (
-        type(string) is inttype
+        # int subclasses (e.g. IntEnum) are ints, but bool is not treated as one
+        (isinstance(string, inttype) and not isinstance(string, bool))
         or (
             (hasattr(string, "is_integer") or hasattr(string, "__array__"))
             and str(type(string)).startswith("<class 'numpy.int")
