@@ -2909,6 +2909,24 @@ def test_floatfmt_decimal():
     assert_equal(expected, result)
 
 
+def test_floatfmt_int_subclass():
+    """Output: int subclasses (incl. IntEnum) are ints, not floats"""
+    from enum import IntEnum
+
+    class MyInt(int):
+        pass
+
+    class Color(IntEnum):
+        RED = 1
+        GREEN = 2
+
+    result = tabulate(
+        [[MyInt(1)], [Color.GREEN], [3]], floatfmt=".2f", tablefmt="plain"
+    )
+    expected = "1\n2\n3"
+    assert_equal(expected, result)
+
+
 def test_colalign_multi():
     "Output: string columns with custom colalign"
     result = tabulate([["one", "two"], ["three", "four"]], colalign=("right",), tablefmt="plain")
