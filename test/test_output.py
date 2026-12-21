@@ -2439,6 +2439,18 @@ def test_rst_with_empty_values_in_first_column():
     assert_equal(expected, result)
 
 
+def test_rst_missing_first_cell():
+    rows = [[1, "alpha"], [None, "beta"], [3, "gamma"]]
+    expected = "===  =====\n001  alpha\n ..  beta\n003  gamma\n===  ====="
+    assert_equal(expected, tabulate(rows, tablefmt="rst", intfmt="03d"))
+
+
+def test_rst_per_column_missing_values():
+    rows = [[None, "alpha"], ["x", None]]
+    result = tabulate(rows, tablefmt="rst", missingval=["NA", "?"])
+    assert_equal("==  =====\nNA  alpha\nx   ?\n==  =====", result)
+
+
 def test_rst_headerless():
     "Output: rst without headers"
     expected = "\n".join(["====  ========", "spam   41.9999", "eggs  451", "====  ========"])

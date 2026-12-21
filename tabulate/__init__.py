@@ -2358,6 +2358,14 @@ def tabulate(
         missing_vals = list(missingval)
         if len(missing_vals) < len(cols):
             missing_vals.extend((len(cols) - len(missing_vals)) * [_DEFAULT_MISSINGVAL])
+    # A blank first cell continues the previous row in an RST simple table.
+    if (
+        tablefmt == "rst"
+        and missing_vals
+        and isinstance(missing_vals[0], (str, bytes))
+        and not missing_vals[0].strip()
+    ):
+        missing_vals[0] = ".."
     cols = [
         [_format(v, ct, fl_fmt, int_fmt, miss_v, has_invisible) for v in c]
         for c, ct, fl_fmt, int_fmt, miss_v in zip(
