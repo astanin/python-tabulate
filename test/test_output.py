@@ -2405,6 +2405,13 @@ def test_jira_headerless():
     assert_equal(expected, result)
 
 
+def test_jira_escape_pipe_character():
+    "Output: jira must escape pipe characters in headers and cells"
+    result = tabulate([["foo|bar", "baz"]], headers=("spam|eggs", "ham"), tablefmt="jira")
+    expected = "|| spam\\|eggs   || ham   ||\n| foo\\|bar     | baz   |"
+    assert_equal(expected, result)
+
+
 def test_rst():
     "Output: rst with headers"
     expected = "\n".join(
