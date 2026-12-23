@@ -598,3 +598,11 @@ def test_github_escape_pipe_character():
     result = tabulate([["foo|bar"]], headers=("spam|eggs",), tablefmt="github")
     expected = "| spam\\|eggs   |\n|:------------|\n| foo\\|bar     |"
     assert_equal(expected, result)
+
+
+def test_unaligned_boxed_cells_keep_indentation_and_borders():
+    for fmt in ("pretty", "grid", "rounded_grid"):
+        result = tabulate([["    foo"], ["bar"]], headers=["x"], tablefmt=fmt, stralign=None)
+        lines = result.splitlines()
+        assert "     foo " in lines[3]
+        assert len({len(line) for line in lines}) == 1

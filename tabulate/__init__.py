@@ -2386,6 +2386,11 @@ def tabulate(
             elif align != "global":
                 aligns[idx] = align
     minwidths = [width_fn(h) + min_padding for h in headers] if headers else [0] * len(cols)
+    # Box borders need trailing padding even when alignment is disabled.
+    boxed = isinstance(tablefmt, str) and (
+        tablefmt in ("pretty", "psql", "grid", "outline")
+        or tablefmt.endswith(("_grid", "_outline"))
+    )
     aligns_copy = aligns.copy()
     # Reset alignments in copy of alignments list to "left" for 'colon_grid' format,
     # which enforces left alignment in the text output of the data.
@@ -2394,12 +2399,12 @@ def tabulate(
     cols = [
         _align_column(
             c,
-            a,
+            "left" if boxed and a is None else a,
             minw,
             has_invisible,
             enable_widechars,
             is_multiline,
-            preserve_whitespace,
+            preserve_whitespace or (boxed and a is None),
         )
         for c, a, minw in zip(cols, aligns_copy, minwidths)
     ]
@@ -2435,7 +2440,9 @@ def tabulate(
             max(minw, max(width_fn(cl) for cl in c)) for minw, c in zip(minwidths, t_cols)
         ]
         headers = [
-            _align_header(h, a, minw, width_fn(h), is_multiline, width_fn)
+            _align_header(
+                h, "left" if boxed and a is None else a, minw, width_fn(h), is_multiline, width_fn
+            )
             for h, a, minw in zip(headers, aligns_headers, minwidths)
         ]
         rows = list(zip(*cols))
