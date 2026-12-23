@@ -2365,6 +2365,11 @@ def tabulate(
         )
     ]
 
+    if tablefmt == "orgtbl":
+        # A literal bar is a column separator in Org, even within a word.
+        headers = [h.replace("|", r"\vert{}") for h in headers]
+        cols = [[v.replace("|", r"\vert{}") for v in col] for col in cols]
+
     # align columns
     # first set global alignment
     if colglobalalign is not None:  # if global alignment provided
