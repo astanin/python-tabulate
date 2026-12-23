@@ -2114,6 +2114,12 @@ def test_orgtbl():
     assert_equal(expected, result)
 
 
+def test_orgtbl_literal_bars():
+    expected = tabulate([[r"x\vert{}y", 2]], [r"a\vert{}b", "n"], tablefmt="orgtbl")
+    result = tabulate([["x|y", 2]], ["a|b", "n"], tablefmt="orgtbl")
+    assert_equal(expected, result)
+
+
 def test_orgtbl_headerless():
     "Output: orgtbl without headers"
     expected = "\n".join(["| spam |  41.9999 |", "| eggs | 451      |"])
