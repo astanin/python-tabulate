@@ -329,6 +329,11 @@ _latex_row = DataRow("", "&", "\\\\", LATEX_ESCAPE_RULES)
 
 GITHUB_ESCAPE_RULES = {r"|": r"\|"}
 
+# In Jira wiki markup a backslash escapes the following character, so a
+# literal pipe in a header or cell must be written as \| to keep it from
+# being read as a cell separator.
+JIRA_ESCAPE_RULES = {r"|": r"\|"}
+
 
 def _rst_escape_first_column(rows, headers):
     def escape_empty(val):
@@ -545,8 +550,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=None,
-        headerrow=DataRow("||", "||", "||"),
-        datarow=DataRow("|", "|", "|"),
+        headerrow=DataRow("||", "||", "||", JIRA_ESCAPE_RULES),
+        datarow=DataRow("|", "|", "|", JIRA_ESCAPE_RULES),
         padding=1,
         with_header_hide=None,
     ),
