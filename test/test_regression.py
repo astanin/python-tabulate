@@ -1,5 +1,7 @@
 """Regression tests."""
 
+from enum import IntEnum
+
 from tabulate import DataRow, Line, TableFormat, tabulate
 
 from common import assert_equal, skip
@@ -598,3 +600,18 @@ def test_github_escape_pipe_character():
     result = tabulate([["foo|bar"]], headers=("spam|eggs",), tablefmt="github")
     expected = "| spam\\|eggs   |\n|:------------|\n| foo\\|bar     |"
     assert_equal(expected, result)
+
+
+def test_int_subclasses_format_as_ints():
+    "Regression: int subclasses such as IntEnum must not be formatted as floats (issue #534)"
+    class MyInt(int):
+        pass
+
+    class Color(IntEnum):
+        RED = 1
+        GREEN = 2
+
+    result = tabulate(
+        [[MyInt(1)], [Color.GREEN], [3]], floatfmt=".2f", tablefmt="plain"
+    )
+    assert_equal(result, "1\n2\n3")
