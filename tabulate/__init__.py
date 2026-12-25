@@ -931,9 +931,17 @@ def _isint(string, inttype=int):
     True
     >>> _isint("123.45")
     False
+    >>> _isint(True)
+    False
+    >>> from enum import IntEnum
+    >>> class Color(IntEnum):
+    ...     RED = 1
+    >>> _isint(Color.RED)
+    True
     """
     return (
-        type(string) is inttype
+        # bool is an int subclass but is handled as its own type
+        (isinstance(string, inttype) and not isinstance(string, bool))
         or (
             (hasattr(string, "is_integer") or hasattr(string, "__array__"))
             and str(type(string)).startswith("<class 'numpy.int")
