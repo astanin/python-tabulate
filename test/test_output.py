@@ -3032,6 +3032,41 @@ def test_missingval_multi():
     assert_equal(expected, result)
 
 
+def test_multiline_missingval():
+    "Output: missing text can be the only multiline cell in a table"
+    result = tabulate(
+        [["Alice", "ready"], ["Bob", None]], tablefmt="grid", missingval="not\navailable"
+    )
+    expected = (
+        "+-------+-----------+\n"
+        "| Alice | ready     |\n"
+        "+-------+-----------+\n"
+        "| Bob   | not       |\n"
+        "|       | available |\n"
+        "+-------+-----------+"
+    )
+    assert_equal(expected, result)
+
+
+def test_colored_missingval_in_ragged_row():
+    "Output: a colored placeholder for a missing column has only its visible width"
+    marker = "\x1b[31mN/A\x1b[0m"
+    result = tabulate(
+        [["1,234.56", "ready"], ["2.5"]],
+        tablefmt="grid",
+        missingval=("", marker),
+        floatfmt=".1f",
+    )
+    expected = (
+        "+--------+-------+\n"
+        "| 1234.6 | ready |\n"
+        "+--------+-------+\n"
+        f"|    2.5 | {marker}   |\n"
+        "+--------+-------+"
+    )
+    assert_equal(expected, result)
+
+
 def test_column_emptymissing_deduction():
     "Missing or empty/blank values shouldn't change type deduction of rest of column"
     from fractions import Fraction
