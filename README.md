@@ -801,6 +801,10 @@ data in the column is used to infer the type:
 
 ```
 
+A `missingval` placeholder can include ANSI colors or, in formats such as
+`grid`, line breaks. For example, `missingval="not\navailable"` displays
+the two words on separate lines inside the same cell.
+
 The deduced type (eg. str, float) influences the rendering of any types
 that have alternative representations.  For example, since `Fraction` has
 methods `__str__` and `__float__` defined (and hence is convertible to a

@@ -2324,18 +2324,6 @@ def tabulate(
 
     has_invisible = _ansi_codes.search(plain_text) is not None
 
-    enable_widechars = wcwidth is not None and WIDE_CHARS_MODE
-    if (
-        not isinstance(tablefmt, TableFormat)
-        and tablefmt in multiline_formats
-        and _is_multiline(plain_text)
-    ):
-        tablefmt = multiline_formats.get(tablefmt, tablefmt)
-        is_multiline = True
-    else:
-        is_multiline = False
-    width_fn = _choose_width_fn(has_invisible, enable_widechars, is_multiline)
-
     # format rows and columns, convert numeric values to strings
     cols = list(izip_longest(*list_of_lists))
     numparses = _expand_numparse(disable_numparse, len(cols))
@@ -2358,12 +2346,31 @@ def tabulate(
         missing_vals = list(missingval)
         if len(missing_vals) < len(cols):
             missing_vals.extend((len(cols) - len(missing_vals)) * [_DEFAULT_MISSINGVAL])
+
     cols = [
         [_format(v, ct, fl_fmt, int_fmt, miss_v, has_invisible) for v in c]
         for c, ct, fl_fmt, int_fmt, miss_v in zip(
             cols, coltypes, float_formats, int_formats, missing_vals
         )
     ]
+
+    # Measure placeholders only where they appear, including gaps in ragged rows.
+    # Do this after formatting so their colors do not affect numeric conversion.
+    missing_text = "\t".join(
+        marker for marker, col in zip(missing_vals, cols) if marker and marker in col
+    )
+    has_invisible = has_invisible or _ansi_codes.search(missing_text) is not None
+    enable_widechars = wcwidth is not None and WIDE_CHARS_MODE
+    if (
+        not isinstance(tablefmt, TableFormat)
+        and tablefmt in multiline_formats
+        and (_is_multiline(plain_text) or _is_multiline(missing_text))
+    ):
+        tablefmt = multiline_formats.get(tablefmt, tablefmt)
+        is_multiline = True
+    else:
+        is_multiline = False
+    width_fn = _choose_width_fn(has_invisible, enable_widechars, is_multiline)
 
     # align columns
     # first set global alignment
