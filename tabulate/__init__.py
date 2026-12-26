@@ -1824,7 +1824,19 @@ def _wrap_text_to_colwidths(
                 # _type(...)(cell) as a constructor — _type returns a column
                 # category, not a safe value caster (issues #428, #448).
                 casted_cell = missingval if cell is None else _to_str(cell)
-                wrapped = ["\n".join(wrapper.wrap(line)) for line in casted_cell.splitlines()]
+                hyperlink = _ansi_codes.fullmatch(casted_cell)
+                if hyperlink is not None and hyperlink.group(4) is not None:
+                    link_text = hyperlink.group(4)
+                    prefix = casted_cell[: hyperlink.start(4)]
+                    suffix = casted_cell[hyperlink.end(4) :]
+                    wrapped = [
+                        prefix + line + suffix for line in wrapper.wrap(link_text)
+                    ]
+                else:
+                    wrapped = [
+                        "\n".join(wrapper.wrap(line))
+                        for line in casted_cell.splitlines()
+                    ]
                 new_row.append("\n".join(wrapped))
             else:
                 new_row.append(cell)
