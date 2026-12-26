@@ -90,6 +90,23 @@ def test_alignment_of_link_text_cells():
     assert_equal(expected, formatted)
 
 
+def test_maxcolwidths_wrap_hyperlink_text_without_splitting_escape_codes():
+    """Regression: maxcolwidths wraps a hyperlink's visible text, not its URI."""
+    link = "\x1b]8;;https://example.com\x1b\\This is a link\x1b]8;;\x1b\\"
+    data = [[link, 696000, 1989100000]]
+    result = tabulate(data, tablefmt="grid", maxcolwidths=[8, 20, 20])
+
+    expected = "\n".join(
+        [
+            "+---------+--------+------------+",
+            "| " + "\x1b]8;;https://example.com\x1b\\This is\x1b]8;;\x1b\\" + " | 696000 | 1989100000 |",
+            "| " + "\x1b]8;;https://example.com\x1b\\a link\x1b]8;;\x1b\\" + "  |        |            |",
+            "+---------+--------+------------+",
+        ]
+    )
+    assert_equal(expected, result)
+
+
 def test_iter_of_iters_with_headers():
     "Regression: Generator of generators with a gen. of headers (issue #9)."
 
