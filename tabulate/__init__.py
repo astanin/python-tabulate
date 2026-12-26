@@ -1655,11 +1655,20 @@ def _wrap_text_to_colwidths(
                         else str(_type(cell, numparse)(cell))
                     )
                 )
-                wrapped = [
-                    "\n".join(wrapper.wrap(line))
-                    for line in casted_cell.splitlines()
-                    if line.strip() != ""
-                ]
+                hyperlink = _ansi_codes.fullmatch(casted_cell)
+                if hyperlink is not None and hyperlink.group(4) is not None:
+                    link_text = hyperlink.group(4)
+                    prefix = casted_cell[: hyperlink.start(4)]
+                    suffix = casted_cell[hyperlink.end(4) :]
+                    wrapped = [
+                        prefix + line + suffix for line in wrapper.wrap(link_text)
+                    ]
+                else:
+                    wrapped = [
+                        "\n".join(wrapper.wrap(line))
+                        for line in casted_cell.splitlines()
+                        if line.strip() != ""
+                    ]
                 new_row.append("\n".join(wrapped))
             else:
                 new_row.append(cell)
