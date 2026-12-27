@@ -12,6 +12,7 @@ import io
 from itertools import chain, zip_longest as izip_longest
 import math
 import re
+import shutil
 import textwrap
 import warnings
 
@@ -2249,6 +2250,11 @@ def tabulate(
             num_cols = len(list_of_lists[0])
         else:
             num_cols = 0
+        if isinstance(maxcolwidths, str) and maxcolwidths == "automatic":
+            # Reserve space for cell padding and grid separators.
+            terminal_width = shutil.get_terminal_size().columns
+            column_width = max(1, (terminal_width - 3 * num_cols - 1) // max(1, num_cols))
+            maxcolwidths = [column_width] * num_cols
         if isinstance(maxcolwidths, int):  # Expand scalar for all columns
             maxcolwidths = _expand_iterable(maxcolwidths, num_cols, maxcolwidths)
         else:  # Ignore col width for any 'trailing' columns

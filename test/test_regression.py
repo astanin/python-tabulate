@@ -598,3 +598,17 @@ def test_github_escape_pipe_character():
     result = tabulate([["foo|bar"]], headers=("spam|eggs",), tablefmt="github")
     expected = "| spam\\|eggs   |\n|:------------|\n| foo\\|bar     |"
     assert_equal(expected, result)
+
+
+def test_automatic_column_widths(monkeypatch):
+    import os
+    import shutil
+
+    monkeypatch.setattr(shutil, "get_terminal_size", lambda: os.terminal_size((25, 24)))
+    result = tabulate(
+        [["alpha beta gamma", "delta epsilon zeta"]],
+        tablefmt="grid",
+        maxcolwidths="automatic",
+    )
+    assert max(map(len, result.splitlines())) <= 25
+    assert "alpha" in result and "epsilon" in result
