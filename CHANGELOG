@@ -1,3 +1,17 @@
+- unreleased:
+  CLI: new `--encoding` option; input files are read as UTF-8 (BOM tolerant)
+    instead of relying on the locale, and read/write/decoding failures are
+    reported as one-line messages instead of tracebacks.
+  CLI: rsv input no longer adds a spurious empty column for indented lines.
+  CLI: JSONL input skips blank lines and reports malformed lines with the
+    line number.
+  CLI: `-C`/`--colalign` and `-H`/`--headers` short options now work; they were
+    accepted by the parser but rejected by getopt.
+  CLI: diagnostics go to stderr, so they no longer end up in piped output; the
+    usage message is generated from the list of really supported formats.
+  CLI: `_main()` no longer closes `sys.stdout`, so it can be called in-process.
+  Fix: `showindex` with `SEPARATING_LINE` no longer demands an index value for
+    every separating line, and automatic indices number data rows only.
 - 0.11.0:
   Drop support of the legacy `youtrack` format.
   Add support of the `Decimal` data type.

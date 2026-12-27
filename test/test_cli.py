@@ -8,7 +8,7 @@ import sys
 import tempfile
 from unittest.mock import patch
 
-from tabulate.cli import _main
+from tabulate.cli import _main, _read_rsv_file, _read_table, _split_rsv_line
 
 from common import assert_equal
 
@@ -483,3 +483,232 @@ def test_inprocess_jsonl_malformed_headers():
     )
     # output should still be produced (graceful fallback), with raw keys as headers
     assert out.strip() != ""
+
+
+# ---------------------------------------------------------------------------
+# Regression tests: input parsing, diagnostics and I/O robustness
+# ---------------------------------------------------------------------------
+
+
+def test_split_rsv_line_drops_phantom_leading_cell():
+    """RSV: leading whitespace must not create an empty first column"""
+    assert_equal(_split_rsv_line("  Planet  Radius", r"\s+"), ["Planet", "Radius"])
+
+
+def test_split_rsv_line_keeps_real_empty_first_cell():
+    """RSV: a line starting with the separator keeps its empty first cell"""
+    assert_equal(_split_rsv_line(",a,b", ","), ["", "a", "b"])
+
+
+def test_inprocess_rsv_indented_input():
+    """RSV: indented input is aligned on its real columns"""
+    out = run_main_in_process([], input_text="  Planet  Radius\n  Sun  696000\n")
+    expected = "\n".join(
+        [
+            "------  ------",
+            "Planet  Radius",
+            "Sun     696000",
+            "------  ------",
+        ]
+    )
+    assert_equal(out.strip("\n"), expected)
+
+
+def test_inprocess_rsv_blank_lines_are_skipped():
+    """RSV: blank lines inside the data are ignored"""
+    out = run_main_in_process([], input_text="a b\n\n1 2\n\n\n")
+    assert_equal(out.strip("\n"), "\n".join(["-  -", "a  b", "1  2", "-  -"]))
+
+
+def test_inprocess_jsonl_blank_lines_are_skipped():
+    """JSONL: blank and whitespace-only lines are ignored"""
+    text = '{"id": 1}\n\n{"id": 2}\n   \n'
+    out = run_main_in_process(["-r", "jsonl", "-f", "grid"], input_text=text)
+    expected = "\n".join(
+        [
+            "+------+",
+            "|   id |",
+            "+======+",
+            "|    1 |",
+            "+------+",
+            "|    2 |",
+            "+------+",
+        ]
+    )
+    assert_equal(out.strip("\n"), expected)
+
+
+def test_inprocess_jsonl_invalid_json(capsys):
+    """JSONL: a malformed line is reported with its line number, not a traceback"""
+    import pytest
+
+    with pytest.raises(SystemExit) as exc_info:
+        run_main_in_process(["-r", "jsonl"], input_text='{"id": 1}\n{not json}\n')
+    assert exc_info.value.code == 3
+    err = capsys.readouterr().err
+    assert "invalid JSON on line 2" in err
+
+
+def test_inprocess_short_colalign_option():
+    """CLI: -C is accepted, like --colalign"""
+    out = run_main_in_process(["-C", "left", "-1"], input_text="Planet Radius\nSun 696000\n")
+    expected = "\n".join(["Planet      Radius", "--------  --------", "Sun         696000"])
+    assert_equal(out.strip("\n"), expected)
+
+
+def test_inprocess_invalid_sep_regex(capsys):
+    """CLI: an invalid --sep regular expression is a usage error, not a traceback"""
+    import pytest
+
+    with pytest.raises(SystemExit) as exc_info:
+        run_main_in_process(["-s", "["], input_text="a b\n")
+    assert exc_info.value.code == 2
+    assert "not a valid column separator" in capsys.readouterr().err
+
+
+def test_inprocess_unknown_encoding(capsys):
+    """CLI: an unknown --encoding is a usage error"""
+    import pytest
+
+    with pytest.raises(SystemExit) as exc_info:
+        run_main_in_process(["--encoding", "no-such-codec"], input_text="a b\n")
+    assert exc_info.value.code == 2
+    assert "is not a known encoding" in capsys.readouterr().err
+
+
+def test_inprocess_invalid_fileformat_message_goes_to_stderr(capsys):
+    """CLI: diagnostics must not pollute the table on stdout"""
+    import pytest
+
+    with pytest.raises(SystemExit) as exc_info:
+        run_main_in_process(["-r", "yaml"], input_text="a b\n")
+    assert exc_info.value.code == 3
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "yaml is not a supported file format" in captured.err
+
+
+def test_main_does_not_close_stdout():
+    """CLI: _main() is callable in-process without closing sys.stdout"""
+    out = io.StringIO()
+    with (
+        patch("sys.argv", ["tabulate"]),
+        patch("sys.stdin", io.StringIO("a b\n1 2\n")),
+        contextlib.redirect_stdout(out),
+    ):
+        _main()
+    assert not out.closed
+    assert "1  2" in out.getvalue()
+
+
+def test_inprocess_headers_are_stripped():
+    """CLI: spaces around --headers values are ignored"""
+    out = run_main_in_process(
+        ["--headers", " Planet , Radius ", "-r", "csv"], input_text="Sun,696000\n"
+    )
+    assert_equal(
+        out.strip("\n"),
+        "\n".join(["Planet      Radius", "--------  --------", "Sun         696000"]),
+    )
+
+
+def test_inprocess_reads_bfs_free_utf8_with_bom():
+    """CLI: a UTF-8 file with a BOM is read without a stray BOM in the headers"""
+    with tempfile.NamedTemporaryFile("w+", encoding="utf-8-sig", suffix=".txt", delete=False) as f:
+        f.write("姓名 分数\n张三 90\n")
+        name = f.name
+    try:
+        out = run_main_in_process([name])
+        assert "\ufeff" not in out
+        assert "张三" in out
+    finally:
+        os.unlink(name)
+
+
+def test_inprocess_encoding_option_reads_gbk():
+    """CLI: --encoding makes non-UTF-8 input readable"""
+    with tempfile.NamedTemporaryFile("w+", encoding="gbk", suffix=".txt", delete=False) as f:
+        f.write("姓名 分数\n张三 90\n")
+        name = f.name
+    try:
+        out = run_main_in_process(["--encoding", "gbk", name])
+        assert "姓名" in out
+        assert "张三" in out
+    finally:
+        os.unlink(name)
+
+
+def test_inprocess_output_to_file_is_utf8():
+    """CLI: --output always writes UTF-8, whatever the input encoding was"""
+    with tempfile.NamedTemporaryFile("w+", encoding="gbk", suffix=".txt", delete=False) as f:
+        f.write("姓名 分数\n张三 90\n")
+        gbk_name = f.name
+    with tempfile.NamedTemporaryFile("w+", suffix=".txt", delete=False) as g:
+        out_name = g.name
+    try:
+        run_main_in_process(["--encoding", "gbk", "-o", out_name, gbk_name])
+        with open(out_name, encoding="utf-8") as fobj:
+            written = fobj.read()
+        assert "张三" in written
+    finally:
+        os.unlink(gbk_name)
+        os.unlink(out_name)
+
+
+def test_inprocess_unwritable_output(recwarn):
+    """CLI: an unwritable --output path is reported, not raised as a traceback"""
+    import pytest
+
+    with pytest.raises(SystemExit) as exc_info:
+        run_main_in_process(
+            ["-o", os.path.join(tempfile.gettempdir(), "no_such_dir", "out.txt")],
+            input_text="a b\n1 2\n",
+        )
+    assert exc_info.value.code == 1
+
+
+def test_read_table_accepts_an_open_file_object():
+    """I/O: _read_table() also takes an already open file object"""
+    rows = _read_table(_read_rsv_file, io.StringIO("a b\n1 2\n"), "utf-8")
+    assert_equal(rows, [["a", "b"], ["1", "2"]])
+
+
+def test_inprocess_missing_input_file(capsys):
+    """I/O: a missing input file is reported instead of raising OSError"""
+    import pytest
+
+    with pytest.raises(SystemExit) as exc_info:
+        run_main_in_process([os.path.join(tempfile.gettempdir(), "no_such_input.txt")])
+    assert exc_info.value.code == 1
+    assert "cannot read" in capsys.readouterr().err
+
+
+def test_inprocess_undecodable_input_file(capsys):
+    """I/O: undecodable input suggests --encoding instead of raising UnicodeDecodeError"""
+    import pytest
+
+    with tempfile.NamedTemporaryFile("wb", suffix=".txt", delete=False) as f:
+        f.write(b"\xff\xfe\x00binary\x00")
+        name = f.name
+    try:
+        with pytest.raises(SystemExit) as exc_info:
+            run_main_in_process([name])
+        assert exc_info.value.code == 1
+        assert "try --encoding" in capsys.readouterr().err
+    finally:
+        os.unlink(name)
+
+
+def test_inprocess_unencodable_stdout(monkeypatch):
+    """I/O: a terminal that cannot show the table is reported, not tracebacked"""
+    import pytest
+
+    ascii_stdout = io.TextIOWrapper(io.BytesIO(), encoding="ascii")
+    monkeypatch.setattr(sys, "stdout", ascii_stdout)
+    with (
+        patch("sys.argv", ["tabulate", "-1"]),
+        patch("sys.stdin", io.StringIO("姓名 分数\n张三 90\n")),
+        pytest.raises(SystemExit) as exc_info,
+    ):
+        _main()
+    assert exc_info.value.code == 1

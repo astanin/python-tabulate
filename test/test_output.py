@@ -3349,3 +3349,42 @@ def test_break_on_hyphens():
     expected = "h1    h2    h3\n----  ----  ----\nfoo-  bar-  foo-\nbar   bar   foo"
     result = tabulate(test_table, table_headers, maxcolwidths=5, break_on_hyphens=True)
     assert_equal(expected, result)
+
+
+def test_showindex_with_separating_line():
+    "Output: a supplied index ignores separating lines"
+    table = [["Sun", 696000], SEPARATING_LINE, ["Earth", 6371]]
+    expected = "\n".join(
+        [
+            "-  -----  ------",
+            "a  Sun    696000",
+            "-  -----  ------",
+            "b  Earth    6371",
+            "-  -----  ------",
+        ]
+    )
+    result = tabulate(table, showindex=["a", "b"])
+    assert_equal(expected, result)
+
+
+def test_showindex_too_long_with_separating_line():
+    "Output: a supplied index must hold one value per data row, not per line"
+    table = [["Sun", 696000], SEPARATING_LINE, ["Earth", 6371]]
+    with raises(ValueError):
+        tabulate(table, showindex=["a", "b", "c"])
+
+
+def test_showindex_always_with_separating_line():
+    "Output: automatic indices are numbered over data rows only"
+    table = [["Sun", 696000], SEPARATING_LINE, ["Earth", 6371]]
+    expected = "\n".join(
+        [
+            "-  -----  ------",
+            "0  Sun    696000",
+            "-  -----  ------",
+            "1  Earth    6371",
+            "-  -----  ------",
+        ]
+    )
+    result = tabulate(table, showindex=True)
+    assert_equal(expected, result)
