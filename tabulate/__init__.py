@@ -29,7 +29,7 @@ except PackageNotFoundError:
         __version__ = "unknown"
 
 
-__all__ = ["tabulate", "tabulate_formats", "simple_separated_format"]
+__all__ = ["simple_separated_format", "tabulate", "tabulate_formats"]
 
 # minimum extra space in headers
 MIN_PADDING = 2
@@ -1132,19 +1132,26 @@ def _multiline_width(multiline_s, line_width_fn=len):
     return max(map(line_width_fn, re.split("[\r\n]", multiline_s)))
 
 
+def _pick_line_width_fn(has_invisible, enable_widechars):
+    """Return a function measuring the printable width of a single line.
+
+    Shared by the whole-table and per-column width calculations so that both
+    agree on what "wide" means.
+    """
+    if has_invisible:
+        return _visible_width
+    elif enable_widechars:  # optional wide-character support if available
+        return wcwidth.wcswidth
+    else:
+        return len
+
+
 def _choose_width_fn(has_invisible, enable_widechars, is_multiline):
     """Return a function to calculate visible cell width."""
-    if has_invisible:
-        line_width_fn = _visible_width
-    elif enable_widechars:  # optional wide-character support if available
-        line_width_fn = wcwidth.wcswidth
-    else:
-        line_width_fn = len
+    line_width_fn = _pick_line_width_fn(has_invisible, enable_widechars)
     if is_multiline:
-        width_fn = lambda s: _multiline_width(s, line_width_fn)  # noqa: E731
-    else:
-        width_fn = line_width_fn
-    return width_fn
+        return lambda s: _multiline_width(s, line_width_fn)
+    return line_width_fn
 
 
 def _align_column_choose_padfn(strings, alignment, has_invisible, preserve_whitespace):
@@ -1174,19 +1181,10 @@ def _align_column_choose_padfn(strings, alignment, has_invisible, preserve_white
 
 
 def _align_column_choose_width_fn(has_invisible, enable_widechars, is_multiline):
-    if has_invisible:
-        line_width_fn = _visible_width
-    elif enable_widechars:  # optional wide-character support if available
-        line_width_fn = wcwidth.wcswidth
-    else:
-        line_width_fn = len
+    line_width_fn = _pick_line_width_fn(has_invisible, enable_widechars)
     if is_multiline:
-        width_fn = lambda s: _align_column_multiline_width(  # noqa: E731
-            s, line_width_fn
-        )
-    else:
-        width_fn = line_width_fn
-    return width_fn
+        return lambda s: _align_column_multiline_width(s, line_width_fn)
+    return line_width_fn
 
 
 def _align_column_multiline_width(multiline_s, line_width_fn=len):
@@ -1398,21 +1396,25 @@ def _reinsert_separating_lines(rows, separating_lines):
 
 
 def _prepend_row_index(rows, index):
-    """Add a left-most index column."""
+    """Add a left-most index column.
+
+    Separating lines are not data rows: they take no index value, so `index`
+    has to hold exactly one value per data row.
+
+    >>> _prepend_row_index([[1], SEPARATING_LINE, [2]], ["a", "b"])
+    [['a', 1], '\\x01', ['b', 2]]
+
+    """
     if index is None or index is False:
         return rows
-    if isinstance(index, Sized) and len(index) != len(rows):
+    sans_rows, separating_lines = _remove_separating_lines(rows)
+    if isinstance(index, Sized) and len(index) != len(sans_rows):
         raise ValueError(
             "index must be as long as the number of data rows: "
-            f"len(index)={len(index)} len(rows)={len(rows)}"
+            f"len(index)={len(index)} len(rows)={len(sans_rows)}"
         )
-    sans_rows, separating_lines = _remove_separating_lines(rows)
-    new_rows = []
     index_iter = iter(index)
-    for row in sans_rows:
-        index_v = next(index_iter)
-        new_rows.append([index_v] + list(row))
-    rows = new_rows
+    rows = [[next(index_iter)] + list(row) for row in sans_rows]
     _reinsert_separating_lines(rows, separating_lines)
     return rows
 
@@ -1599,7 +1601,8 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
         rows = _prepend_row_index(rows, showindex)
     elif showindex == "always" or (_bool(showindex) and not showindex_is_a_str):
         if index is None:
-            index = list(range(len(rows)))
+            # only data rows get an index; separating lines are not data
+            index = list(range(sum(1 for r in rows if not _is_separating_line(r))))
         rows = _prepend_row_index(rows, index)
     elif showindex == "never" or (not _bool(showindex) and not showindex_is_a_str):
         pass
@@ -2620,7 +2623,7 @@ def _format_table(
 
     padded_widths = [(w + 2 * pad) for w in colwidths]
     if is_multiline:
-        pad_row = lambda row, _: row  # noqa: E731 # do it later, in _append_multiline_row
+        pad_row = lambda row, _: row  # do it later, in _append_multiline_row
         append_row = partial(_append_multiline_row, pad=pad)
     else:
         pad_row = _pad_row
