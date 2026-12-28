@@ -87,6 +87,14 @@ def test_list_of_lists_keys():
     assert_equal(expected, result)
 
 
+def test_list_of_iterator_rows_keys():
+    "Input: rows are iterators and the headers are column indices."
+    rows = [iter([1, 2]), iter([3, 4])]
+    expected = "\n".join(["  0    1", "---  ---", "  1    2", "  3    4"])
+    result = tabulate(rows, headers="keys")
+    assert_equal(expected, result)
+
+
 def test_dict_like():
     "Input: a dict of iterables with keys as headers."
     # columns should be padded with None, keys should be used as headers
