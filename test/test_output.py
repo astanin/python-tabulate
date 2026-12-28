@@ -1990,6 +1990,38 @@ def test_fancy_outline_headerless():
     assert_equal(expected, result)
 
 
+def test_matrix_headerless():
+    "Output: sparse matrix without headers"
+    table = [[None, 3, 2], [9, 6, None], [None, 3, 1], [0, 5, None]]
+    expected = [
+        "┌           ┐",
+        "│     3   2 │",
+        "│ 9   6     │",
+        "│     3   1 │",
+        "│ 0   5     │",
+        "└           ┘",
+    ]
+    assert_equal(expected, tabulate(table, tablefmt="matrix").splitlines())
+
+
+def test_matrix():
+    "Output: column labels above the matrix"
+    expected = [
+        "    0     1",
+        "┌           ┐",
+        "│  10    -5 │",
+        "└           ┘",
+    ]
+    result = tabulate([[10, -5]], ["0", "1"], tablefmt="matrix")
+    assert_equal(expected, result.splitlines())
+
+
+def test_matrix_multiline():
+    "Output: multiline cells stay inside the matrix"
+    expected = ["┌       ┐", "│ a   x │", "│ b     │", "└       ┘"]
+    assert_equal(expected, tabulate([["a\nb", "x"]], tablefmt="matrix").splitlines())
+
+
 def test_pipe():
     "Output: pipe with headers"
     expected = "\n".join(

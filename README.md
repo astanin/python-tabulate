@@ -186,6 +186,7 @@ Supported table formats are:
 -   "mixed\_outline"
 -   "double\_outline"
 -   "fancy\_outline"
+-   "matrix"
 -   "pipe"
 -   "orgtbl"
 -   "asciidoc"
@@ -437,6 +438,15 @@ similar the alignment specification of Pandoc `grid_tables`:
     │ eggs   │   451 │
     │ bacon  │     0 │
     ╘════════╧═══════╛
+
+`matrix` draws brackets around the values. Column labels, if supplied, appear
+above the brackets. Use `None` for blank entries in a sparse matrix.
+
+    >>> print(tabulate([[None, 3, 2], [9, 6, None]], tablefmt="matrix"))
+    ┌           ┐
+    │     3   2 │
+    │ 9   6     │
+    └           ┘
 
 `presto` is like tables formatted by Presto cli:
 
@@ -1160,7 +1170,7 @@ FORMAT:
 
 Supported output formats: asciidoc, colon_grid, double_grid, double_outline,
 fancy_grid, fancy_outline, github, grid, heavy_grid, heavy_outline, html, jira,
-latex, latex_booktabs, latex_longtable, latex_raw, mediawiki, mixed_grid, mixed_outline,
+latex, latex_booktabs, latex_longtable, latex_raw, matrix, mediawiki, mixed_grid, mixed_outline,
 moinmoin, orgtbl, outline, pipe, plain, presto, pretty, psql, rounded_grid,
 rounded_outline, rst, simple, simple_grid, simple_outline, textile, tsv, unsafehtml.
 
