@@ -23,6 +23,14 @@ backward compatibility, and broad Python version support over new features.
 7. **Ensure you have the right to submit the code.** Contributions must be
    original or properly licensed, compatible with MIT, and free of third-party
    IP encumbrances.
+8. **Use ASD-STE100 (Simplified Technical English)** for all comments,
+   documentation, and commit messages. Use short sentences. Use active voice.
+   Use simple, approved vocabulary. Avoid idioms, jargon, and ambiguous words.
+   Write for non-native English speakers.
+9. **Use ASCII only** in code, comments, documentation, and commit messages.
+   No emoji, no pseudo-graphics (box-drawing characters, arrows), no non-ASCII
+   symbols — unless genuinely necessary for the change itself (for example, a
+   fix for emoji or CJK rendering).
 
 ## Commands
 

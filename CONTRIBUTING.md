@@ -22,6 +22,10 @@ Thanks for considering a contribution! Please read these guidelines first.
 6. **Be conservative.** This library prioritizes stability and backward
    compatibility over new features. New formats or integrations need maintainer
    sign-off on the issue *before* opening a PR.
+7. **Write clearly.** Use simple, direct language (ASD-STE100 style) for
+   comments, docs, and commit messages. Use ASCII only — no emoji or
+   pseudo-graphics unless the change itself requires them (e.g., emoji/CJK
+   rendering fixes).
 
 ## Licensing of Contributions
 
