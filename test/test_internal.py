@@ -433,15 +433,6 @@ def test_align_column_choose_padfn_preserve_whitespace():
     assert_equal(["  a  "], strings_center)
 
 
-def test_format_colored_int_non_digit_groups():
-    "Internal: _format() with colored int string that doesn't match 3-group digit pattern"
-    # total_groups != 3 path: the regex matches but doesn't have exactly 3 groups
-    # This happens when the colored pattern doesn't fully match
-    result = T._format("\\x1b[31m42\\x1b[0m", int, "", ",", "N/A", True)
-    # Should still produce a result without crashing
-    assert result is not None
-
-
 def test_format_colored_float_parse_error():
     "Internal: _format() with colored float that fails float() parsing returns original"
     # A colored string that looks like it has a number but float() fails on the stripped value
@@ -565,15 +556,19 @@ def test_format_list_intfmt_sequence():
 
 
 def test_format_list_intfmt_shorter_than_cols():
-    "Internal: _format_table() pads intfmt list shorter than column count"
-    result = T.tabulate([[1000, 2000, 3000]], intfmt=[","])
-    assert "1,000" in result
+    "Internal: _format_table() pads intfmt list shorter than column count with _DEFAULT_INTFMT"
+    result = T.tabulate([[1000, 2000, 3000]], intfmt=[","], tablefmt="grid")
+    # First column uses "," format; remaining columns use _DEFAULT_INTFMT ("")
+    assert "| 1,000 | 2000 | 3000 |" in result
+    assert "2,000" not in result
+    assert "3,000" not in result
 
 
 def test_format_list_missingval_shorter_than_cols():
-    "Internal: _format_table() pads missingval list shorter than column count"
-    result = T.tabulate([[None, None, None]], missingval=["NA"])
-    assert "NA" in result
+    "Internal: _format_table() pads missingval list shorter than column count with _DEFAULT_MISSINGVAL"
+    result = T.tabulate([[None, None, None]], missingval=["NA"], tablefmt="grid")
+    # First column uses "NA"; remaining columns use _DEFAULT_MISSINGVAL ("")
+    assert "| NA |  |  |" in result
 
 
 def test_pad_row_separating_line():
@@ -600,8 +595,9 @@ def test_custom_textwrap_handle_long_word_width_less_than_1():
     cur_line = []
     reversed_chunks = ["hello"]
     wrapper._handle_long_word(reversed_chunks, cur_line, 0, 0)
-    # Should make progress (consume at least one char) even with width < 1
-    assert len(cur_line) >= 0
+    # With space_left=1, exactly one character "h" is consumed from "hello"
+    assert_equal(["h"], cur_line)
+    assert_equal(["ello"], reversed_chunks)
 
 
 def test_custom_textwrap_wrap_chunks_invalid_width():
@@ -629,17 +625,18 @@ def test_normalize_tabular_data_single_dict_firstrow():
 
 
 def test_format_colored_int_no_regex_match():
-    "Internal: _format() with str val, int type, but no colored regex match (line 1327 false path)"
+    "Internal: _format() with str val, int type, but no colored regex match returns val unchanged"
     result = T._format("hello", int, "", ",", "N/A", True)
-    assert result is not None
+    assert_equal("hello", result)
 
 
 def test_format_colored_int_non_digit_group():
-    "Internal: _format() with colored int where digits group has non-digit char (line 1329 false path)"
-    # The regex captures "3.14" as group(2), and "3.14".isdigit() is False
-    val = "\\x1b[31m3.14\\x1b[0m"
+    "Internal: _format() with colored int where digits group has non-digit char returns val unchanged"
+    # Real ANSI escape: \x1b[31m3.14\x1b[0m — the regex captures "3.14" as group(2),
+    # and "3.14".isdigit() is False, so val is returned unchanged.
+    val = "\x1b[31m3.14\x1b[0m"
     result = T._format(val, int, "", ",", "N/A", True)
-    assert result is not None
+    assert_equal(val, result)
 
 
 def test_normalize_tabular_data_showindex_always_with_index():
