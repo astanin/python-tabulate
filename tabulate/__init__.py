@@ -1571,6 +1571,8 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
 
         elif headers == "keys" and len(rows) > 0:
             # keys are column indices
+            if not _is_separating_line(rows[0]):
+                rows[0] = list(rows[0])
             headers = list(map(str, range(len(rows[0]))))
 
     # take headers from the first row if necessary
