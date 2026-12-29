@@ -598,3 +598,41 @@ def test_github_escape_pipe_character():
     result = tabulate([["foo|bar"]], headers=("spam|eggs",), tablefmt="github")
     expected = "| spam\\|eggs   |\n|:------------|\n| foo\\|bar     |"
     assert_equal(expected, result)
+
+
+def test_osc8_redos_payload_completes():
+    "Regression: OSC 8 ReDoS payload must complete in linear time (issue #554)"
+    import subprocess
+    import sys
+
+    # This payload caused exponential backtracking with the old (\\w+=\\w+:?)* pattern.
+    # At 96 bytes it took >2.5s (extrapolates to hours at larger sizes).
+    # With the fix it completes in microseconds. Use a subprocess with timeout
+    # for a deterministic check that doesn't depend on wall-clock assertions.
+    payload = "\x1b]8;a=" + "aaaa=" * 24  # 126 bytes — would take hours unpatched
+    code = f"import tabulate; tabulate.tabulate([[{payload!r}]]); print('OK')"
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 0, f"subprocess failed: {result.stderr}"
+    assert "OK" in result.stdout
+
+
+def test_osc8_params_with_hyphens_and_empty_values():
+    "Regression: OSC 8 params accept hyphens, dots, and empty values (issue #554)"
+    from tabulate import _strip_ansi
+
+    # These were rejected by the old \w+=\w+ pattern but are valid in practice
+    # (e.g. id=gcc-warning-1 from GCC/Clang/Rich/systemd)
+    cases = [
+        ("\x1b]8;id=doc-1;https://ex.com\x1b\\link\x1b]8;;\x1b\\", "link"),
+        ("\x1b]8;id=;https://ex.com\x1b\\link\x1b]8;;\x1b\\", "link"),
+        ("\x1b]8;id=a.b.c;https://ex.com\x1b\\link\x1b]8;;\x1b\\", "link"),
+        ("\x1b]8;foo=bar:baz=qux;https://ex.com\x1b\\link\x1b]8;;\x1b\\", "link"),
+        ("\x1b]8;;https://ex.com\x1b\\link\x1b]8;;\x1b\\", "link"),
+    ]
+    for s, expected in cases:
+        assert_equal(expected, _strip_ansi(s))
