@@ -786,3 +786,14 @@ def test_pandas_na_with_maxcolwidths():
     df = pd.DataFrame({"id": ["a"], "x": [pd.NA]})
     result = tabulate(df, maxcolwidths=10, tablefmt="grid")
     assert "<NA>" in result
+
+
+def test_pandas_na_pyarrow_with_maxcolwidths():
+    "Regression: pandas NA with pyarrow-backed dtype and maxcolwidths (issue #429)"
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("pyarrow")
+    df = pd.DataFrame({"id": ["a"], "x": [pd.NA]}).astype(
+        {"id": "string", "x": "float32[pyarrow]"}
+    )
+    result = tabulate(df, maxcolwidths=10)
+    assert result is not None
