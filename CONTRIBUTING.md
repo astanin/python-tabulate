@@ -54,5 +54,7 @@ with the minimum version — `ruff` is pinned with `target-version = "py311"`.
 - [ ] Links to a valid issue with reproduction steps
 - [ ] Single concern (one bug fix or one feature)
 - [ ] Tests added; 100% coverage maintained
+- [ ] No existing tests modified to accommodate breaking changes
 - [ ] `ruff check` and `ruff format --check` pass
 - [ ] CHANGELOG updated if user-facing behavior changes
+- [ ] I have the right to submit this code under the MIT license
