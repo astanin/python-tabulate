@@ -15,9 +15,9 @@
   `flit_core>=3.12` and `flit_scm`). Downstream packagers must update
   build dependencies.
   The `[widechars]` extra now requires `wcwidth>=0.6.0`.
-  Python >= 3.10 is now required at import time (PEP 604 union syntax
-  in type annotations); Python 3.9 and earlier can no longer import
-  `tabulate` even though 0.10.0 metadata already declared >=3.10.
+  Python >= 3.11 is now required. Python 3.10 support is dropped in
+  this release (PEP 604 union syntax in type annotations already
+  prevented importing on Python < 3.10).
 
   OTHER CHANGES:
   Add support of the `Decimal` data type (formatted directly with
