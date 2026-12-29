@@ -654,3 +654,32 @@ def test_strip_ansi_bytes():
     assert_equal(b"link", _strip_ansi(b"\x1b]8;;https://ex.com\x1b\\link\x1b]8;;\x1b\\"))
     assert_equal(b"red text", _strip_ansi(b"\x1b[31mred\x1b[0m text"))
     assert_equal(b"hello", _strip_ansi(b"hello"))
+
+
+def test_iterator_rows_with_headers_keys():
+    "Regression: iterator rows with headers='keys' (issue #515)"
+    result = tabulate([iter([1, 2])], headers="keys", tablefmt="plain")
+    expected = "  0    1\n  1    2"
+    assert_equal(expected, result)
+    result_map = tabulate([map(str, [1, 2])], headers="keys", tablefmt="plain")
+    assert_equal(expected, result_map)
+
+
+def test_separating_line_first_row_with_headers_keys():
+    "Regression: SEPARATING_LINE as first row finds first data row for headers (issue #515)"
+    from tabulate import SEPARATING_LINE
+
+    result = tabulate([SEPARATING_LINE, [1, 2]], headers="keys", tablefmt="plain")
+    expected = "  0    1\n\n  1    2"
+    assert_equal(expected, result)
+    # Also with iterator as the data row
+    result2 = tabulate([SEPARATING_LINE, iter([1, 2])], headers="keys", tablefmt="plain")
+    assert_equal(expected, result2)
+
+
+def test_all_separating_lines_with_headers_keys():
+    "Regression: all SEPARATING_LINE rows with headers='keys' (issue #515 edge case)"
+    from tabulate import SEPARATING_LINE
+
+    result = tabulate([SEPARATING_LINE, SEPARATING_LINE], headers="keys", tablefmt="plain")
+    assert result is not None
