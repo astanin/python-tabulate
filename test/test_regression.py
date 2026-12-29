@@ -675,3 +675,11 @@ def test_separating_line_first_row_with_headers_keys():
     # Also with iterator as the data row
     result2 = tabulate([SEPARATING_LINE, iter([1, 2])], headers="keys", tablefmt="plain")
     assert_equal(expected, result2)
+
+
+def test_all_separating_lines_with_headers_keys():
+    "Regression: all SEPARATING_LINE rows with headers='keys' (issue #515 edge case)"
+    from tabulate import SEPARATING_LINE
+
+    result = tabulate([SEPARATING_LINE, SEPARATING_LINE], headers="keys", tablefmt="plain")
+    assert result is not None
