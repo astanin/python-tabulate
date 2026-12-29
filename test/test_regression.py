@@ -683,3 +683,16 @@ def test_all_separating_lines_with_headers_keys():
 
     result = tabulate([SEPARATING_LINE, SEPARATING_LINE], headers="keys", tablefmt="plain")
     assert result is not None
+
+
+def test_tuple_rowalign_and_maxcolwidths():
+    "Regression: tuple rowalign/maxcolwidths accepted (issue #434)"
+    result = tabulate([[1, 2], [3, 4]], rowalign=("top", "bottom"))
+    assert result is not None
+    result2 = tabulate([[1, 2], [3, 4]], maxcolwidths=(10, 10))
+    assert result2 is not None
+    # Lists still work identically
+    assert_equal(
+        tabulate([[1, 2], [3, 4]], rowalign=["top", "bottom"]),
+        tabulate([[1, 2], [3, 4]], rowalign=("top", "bottom")),
+    )
