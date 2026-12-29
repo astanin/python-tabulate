@@ -17,12 +17,12 @@ import warnings
 
 try:
     import wcwidth  # optional wide-character (CJK) support
-except ImportError:
+except ImportError:  # pragma: no cover
     wcwidth = None
 
 try:
     __version__ = version("tabulate")  # installed package
-except PackageNotFoundError:
+except PackageNotFoundError:  # pragma: no cover
     try:
         from ._version import version as __version__  # editable / source checkout
     except ImportError:
@@ -1324,7 +1324,7 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
             colored = re.search(r"(\\[xX]+[0-9a-fA-F]+\[\d+[mM]+)([0-9.]+)(\\.*)$", val_striped)
             if colored:
                 total_groups = len(colored.groups())
-                if total_groups == 3:
+                if total_groups == 3:  # pragma: no cover (regex always yields exactly 3 groups)
                     digits = colored.group(2)
                     if digits.isdigit():
                         val_new = colored.group(1) + format(int(digits), intfmt) + colored.group(3)
@@ -2894,7 +2894,12 @@ class _CustomTextWrap(textwrap.TextWrapper):
         return lines
 
 
-if __name__ == "__main__":
-    from .cli import _main
+def _main():
+    """Backward-compatible alias for the CLI entry point (moved to tabulate.cli)."""
+    from .cli import _main as _cli_main
 
+    _cli_main()
+
+
+if __name__ == "__main__":  # pragma: no cover
     _main()

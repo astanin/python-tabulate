@@ -1,9 +1,39 @@
 - 0.11.0:
-  Drop support of the legacy `youtrack` format.
-  Add support of the `Decimal` data type.
-  Improve output of `github` and `asciidoc` formats.
+  BREAKING CHANGES:
+  Drop support of the legacy `youtrack` format (YouTrack changed its
+  upstream table markup; use `github` or `pipe` Markdown tables instead).
+  The `github` format is now an alias of `pipe`: it emits alignment colons
+  in the separator row (e.g. `|:---|---:|`) instead of plain dashes, and
+  both `github` and `pipe` now backslash-escape literal `|` characters
+  in cell values. Callers that pre-escaped pipes may see double-escaping.
+  HTML (`html`, `unsafehtml`) and `moinmoin` formats now always emit
+  `style="text-align: left;"` on left-aligned cells (previously omitted).
+  The CLI console script entry point moved from `tabulate:_main` to
+  `tabulate.cli:_main`. The `tabulate._main` symbol is retained as a
+  backward-compatible wrapper, so `from tabulate import _main` continues
+  to work.
+  The `DataRow` type changed from a 3-field namedtuple to a 4-field
+  dataclass (adding `escape_map`), breaking tuple unpacking
+  (`begin, sep, end = fmt.datarow`), positional indexing (`fmt.datarow[0]`),
+  `_replace()`, and hashability of `DataRow` and `TableFormat`.
+  The CLI `--header` option is deprecated in favor of `--headers` (`-1`
+  is kept). Invalid `-f` or `-r` CLI arguments now exit with code 3.
+  The build backend changed from setuptools to `flit_scm` (requires
+  `flit_core>=3.12` and `flit_scm`). Downstream packagers must update
+  build dependencies.
+  The `[widechars]` extra now requires `wcwidth>=0.6.0`.
+  Python >= 3.11 is now required. Python 3.10 support is dropped in
+  this release (PEP 604 union syntax in type annotations already
+  prevented importing on Python < 3.10).
+
+  OTHER CHANGES:
+  Add support of the `Decimal` data type (formatted directly with
+  `format(val, floatfmt)` instead of converting through `float(val)`,
+  preserving exact precision).
+  Improve output of `github` and `asciidoc` formats (asciidoc no longer
+  emits trailing whitespace on lines).
   Add support of CSV and JSONL input data in CLI utility.
-  Always add `text-align: left` in HTML output.
+  Add support for Python 3.15.
   Various bug fixes.
 - 0.10.0: Add support for Python 3.11, 3.12, 3.13, 3.14.
   Drop support for Python 3.7, 3.8, 3.9.
