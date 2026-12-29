@@ -757,3 +757,22 @@ def test_disable_numparse_with_maxcolwidths():
         maxcolwidths=40,
     )
     assert "80,443" in result
+
+
+def test_maxcolwidths_thousands_separator_default():
+    "Regression: '100,120' with maxcolwidths and default numparse (issue #448)"
+    result = tabulate([["100,120"]], maxcolwidths=10)
+    assert "100,120" in result
+
+
+def test_maxcolwidths_false_string_not_corrupted():
+    "Regression: 'False' not corrupted to 'True' with maxcolwidths (issue #448)"
+    result = tabulate([["False"]], disable_numparse=True, maxcolwidths=10)
+    assert "False" in result
+    assert "True" not in result
+
+
+def test_maxcolwidths_ansi_colored_number():
+    "Regression: ANSI-colored number with maxcolwidths (issue #448)"
+    result = tabulate([["\x1b[31m42\x1b[0m"]], maxcolwidths=10)
+    assert "42" in result

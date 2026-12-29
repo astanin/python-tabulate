@@ -1653,19 +1653,10 @@ def _wrap_text_to_colwidths(
                     break_long_words=break_long_words,
                     break_on_hyphens=break_on_hyphens,
                 )
-                # Cast based on our internal type handling. Any future custom
-                # formatting of types (such as datetimes) may need to be more
-                # explicit than just `str` of the object. Also doesn't work for
-                # custom floatfmt/intfmt, nor with any missing/blank cells.
-                casted_cell = (
-                    missingval
-                    if cell is None
-                    else (
-                        str(cell)
-                        if cell == "" or _isnumber(cell)
-                        else str(_type(cell, numparse=numparse)(cell))
-                    )
-                )
+                # Convert cell to string for wrapping. Do NOT call
+                # _type(...)(cell) as a constructor — _type returns a column
+                # category, not a safe value caster (issues #428, #448).
+                casted_cell = missingval if cell is None else _to_str(cell)
                 wrapped = [
                     "\n".join(wrapper.wrap(line))
                     for line in casted_cell.splitlines()
