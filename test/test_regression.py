@@ -598,3 +598,31 @@ def test_github_escape_pipe_character():
     result = tabulate([["foo|bar"]], headers=("spam|eggs",), tablefmt="github")
     expected = "| spam\\|eggs   |\n|:------------|\n| foo\\|bar     |"
     assert_equal(expected, result)
+
+
+def test_datarow_namedtuple_compatibility():
+    "Regression: DataRow preserves namedtuple behavior (issue #568)"
+    from tabulate import DataRow
+
+    row = DataRow("|", "|", "|")
+    # Tuple unpacking
+    begin, sep, end = row
+    assert_equal(("|", "|", "|"), (begin, sep, end))
+    # Indexing
+    assert_equal("|", row[0])
+    assert_equal("|", row[1])
+    assert_equal("|", row[2])
+    # Attribute access
+    assert_equal("|", row.begin)
+    assert_equal("|", row.sep)
+    assert_equal("|", row.end)
+    # Hashability
+    assert isinstance(hash(row), int)
+    # _replace() preserves escape_map
+    row_with_escape = DataRow("|", "|", "|", {"|": "\\|"})
+    replaced = row_with_escape._replace(begin=";")
+    assert_equal(";", replaced.begin)
+    assert_equal({"|": "\\|"}, replaced.escape_map)
+    # escape_map attribute
+    assert_equal(None, row.escape_map)
+    assert_equal({"|": "\\|"}, row_with_escape.escape_map)

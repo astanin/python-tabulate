@@ -3,7 +3,6 @@
 from collections import namedtuple
 from collections.abc import Callable, Iterable, Sized
 import dataclasses
-from dataclasses import dataclass
 from decimal import Decimal
 from functools import partial, reduce
 from html import escape as htmlescape
@@ -61,12 +60,23 @@ SEPARATING_LINE = "\001"
 Line = namedtuple("Line", ["begin", "hline", "sep", "end"])
 
 
-@dataclass
-class DataRow:
-    begin: str
-    sep: str
-    end: str
-    escape_map: dict = None
+class DataRow(namedtuple("DataRow", ["begin", "sep", "end"])):
+    """A namedtuple for row formatting with an optional escape_map attribute.
+
+    Subclasses namedtuple to preserve backward compatibility (tuple unpacking,
+    indexing, _replace(), hashability) while adding the escape_map field
+    introduced in 0.11.0.
+    """
+
+    def __new__(cls, begin, sep, end, escape_map=None):
+        self = super().__new__(cls, begin, sep, end)
+        self.escape_map = escape_map
+        return self
+
+    def _replace(self, **kwargs):
+        result = super()._replace(**kwargs)
+        result.escape_map = self.escape_map
+        return result
 
 
 # A table structure is supposed to be:
