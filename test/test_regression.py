@@ -745,3 +745,34 @@ def test_short_headers_keep_trailing_columns():
     # Header should be left-padded to align with the correct column
     grid_result = tabulate([["a"], ["b", "KEEP"]], headers=["tail"], tablefmt="grid")
     assert "|    | tail   |" in grid_result, "header not left-padded correctly"
+
+
+def test_disable_numparse_with_maxcolwidths():
+    "Regression: disable_numparse honored with maxcolwidths (issue #428/#448)"
+    result = tabulate(
+        [["ports", "str", "comma-separated port list", "80,443"]],
+        ["name", "type", "desc", "default"],
+        tablefmt="grid",
+        disable_numparse=True,
+        maxcolwidths=40,
+    )
+    assert "80,443" in result
+
+
+def test_maxcolwidths_thousands_separator_default():
+    "Regression: '100,120' with maxcolwidths and default numparse (issue #448)"
+    result = tabulate([["100,120"]], maxcolwidths=10)
+    assert "100,120" in result
+
+
+def test_maxcolwidths_false_string_not_corrupted():
+    "Regression: 'False' not corrupted to 'True' with maxcolwidths (issue #448)"
+    result = tabulate([["False"]], disable_numparse=True, maxcolwidths=10)
+    assert "False" in result
+    assert "True" not in result
+
+
+def test_maxcolwidths_ansi_colored_number():
+    "Regression: ANSI-colored number with maxcolwidths (issue #448)"
+    result = tabulate([["\x1b[31m42\x1b[0m"]], maxcolwidths=10)
+    assert "42" in result
