@@ -1527,6 +1527,7 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
                 keys.extend(firstdict.keys())
                 uniq_keys.update(keys)
                 rows = rows[1:]
+            rows, separating_lines = _remove_separating_lines(rows)
             for row in rows:
                 for k in row.keys():
                     # Save unique items in input order
@@ -1548,6 +1549,7 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
             elif headers:
                 raise ValueError("headers for a list of dicts is not a dict or a keyword")
             rows = [[row.get(k) for k in keys] for row in rows]
+            _reinsert_separating_lines(rows, separating_lines)
 
         elif (
             headers == "keys"
