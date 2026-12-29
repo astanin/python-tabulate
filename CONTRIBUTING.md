@@ -10,11 +10,30 @@ Thanks for considering a contribution! Please read these guidelines first.
    unrelated code. Don't mix lint/CI changes with functional changes.
 3. **Maintain 100% coverage.** CI enforces `--cov-fail-under=100` (statement +
    branch). Add tests for any code you touch.
-4. **No unsolicited AI-generated PRs.** Automated/benchmark-farming submissions
-   will be closed without review.
-5. **Be conservative.** This library prioritizes stability and backward
+4. **Never modify existing tests to make a breaking change pass.** Tests encode
+   the library's behavioral contract. If a change breaks a test, the change is
+   wrong — not the test. Changing or deleting existing tests to force acceptance
+   of a breaking change is grounds for immediate rejection.
+5. **Human-authored contributions only.** Non-maintainer PRs must be authored
+   by a person who understands and can defend the change. Submissions generated
+   by AI agents, bots, or automated tools — including high-volume automated
+   submissions created to inflate contribution metrics — will be closed without
+   review. Maintainers may use AI tools at their discretion.
+6. **Be conservative.** This library prioritizes stability and backward
    compatibility over new features. New formats or integrations need maintainer
    sign-off on the issue *before* opening a PR.
+
+## Licensing of Contributions
+
+By submitting a contribution, you confirm that:
+
+- You have the legal right to submit it (it's your own original work, or you
+  have permission from the copyright holder).
+- It can be distributed under the project's MIT license without encumbrance —
+  no third-party patents, copyrights, trademarks, or contractual restrictions
+  that would prevent free use, modification, or redistribution.
+- Any third-party code included is properly attributed and license-compatible
+  with MIT.
 
 ## Development Setup
 

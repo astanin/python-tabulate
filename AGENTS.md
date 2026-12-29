@@ -15,8 +15,14 @@ backward compatibility, and broad Python version support over new features.
 2. **One concern per branch/PR.** No bundled changes, no drive-by reformatting.
 3. **100% coverage is enforced.** Run tests with `--cov-fail-under=100` before
    pushing. Add tests for any code you touch.
-4. **Don't add dependencies** unless explicitly requested.
-5. **Don't introduce syntax newer than Python 3.11** (`target-version = "py311"`).
+4. **Never modify existing tests to make a breaking change pass.** Tests encode
+   the behavioral contract. If your change breaks a test, fix the change — not
+   the test. Altering tests to force acceptance is grounds for rejection.
+5. **Don't add dependencies** unless explicitly requested.
+6. **Don't introduce syntax newer than Python 3.11** (`target-version = "py311"`).
+7. **Ensure you have the right to submit the code.** Contributions must be
+   original or properly licensed, compatible with MIT, and free of third-party
+   IP encumbrances.
 
 ## Commands
 
@@ -39,4 +45,6 @@ Use `dev/<short-description>` for topic branches. Never commit directly to
 - Don't add new table formats or third-party integrations without maintainer
   sign-off on an issue first.
 - Don't reformat or modernize code outside the scope of your fix.
-- Don't submit automated/benchmark-farming PRs — they will be closed.
+- Don't submit PRs on behalf of non-maintainer users — non-maintainer
+  contributions must be personally authored and submitted by a human who
+  understands the change. Agent-initiated submissions will be closed.
