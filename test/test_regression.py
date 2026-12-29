@@ -797,3 +797,20 @@ def test_pandas_na_pyarrow_with_maxcolwidths():
     )
     result = tabulate(df, maxcolwidths=10)
     assert result is not None
+
+
+def test_overflow_error_with_huge_int():
+    "Regression: OverflowError with very large integers (issue #565)"
+    from fractions import Fraction
+
+    result = tabulate([[1.5], [10**400]])
+    assert "1.5" in result
+    # Fraction and int subclass variants
+    result2 = tabulate([[1.5], [Fraction(10**400, 1)]])
+    assert "1.5" in result2
+
+    class MyInt(int):
+        pass
+
+    result3 = tabulate([[1.5], [MyInt(10**400)]])
+    assert "1.5" in result3
