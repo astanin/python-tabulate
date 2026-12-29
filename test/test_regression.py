@@ -814,3 +814,10 @@ def test_overflow_error_with_huge_int():
 
     result3 = tabulate([[1.5], [MyInt(10**400)]])
     assert "1.5" in result3
+
+
+def test_bytes_cell_next_to_ansi_string():
+    "Regression: bytes cell next to ANSI string (issue #571)"
+    result = tabulate([[b"1.2", "\x1b[31mx\x1b[0m"], [b"2.3", "y"]])
+    assert "1.2" in result
+    assert "2.3" in result

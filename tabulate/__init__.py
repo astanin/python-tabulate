@@ -1344,6 +1344,11 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
                 formatted_val = format(float(raw_val), floatfmt)
             except (ValueError, TypeError, OverflowError):
                 return f"{val}"
+            if isinstance(val, bytes):
+                # Decode to str so downstream alignment code works uniformly
+                val = val.decode("utf-8", errors="replace")
+                if isinstance(raw_val, bytes):
+                    raw_val = raw_val.decode("utf-8", errors="replace")
             return val.replace(raw_val, formatted_val)
         else:
             if isinstance(val, str) and "," in val:
