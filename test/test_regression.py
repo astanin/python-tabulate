@@ -742,3 +742,6 @@ def test_short_headers_keep_trailing_columns():
     "Regression: short headers don't drop trailing columns (issue #494)"
     result = tabulate([["a"], ["b", "KEEP"]], headers=["tail"])
     assert "KEEP" in result, "trailing column dropped with short headers"
+    # Header should be left-padded to align with the correct column
+    grid_result = tabulate([["a"], ["b", "KEEP"]], headers=["tail"], tablefmt="grid")
+    assert "|    | tail   |" in grid_result, "header not left-padded correctly"

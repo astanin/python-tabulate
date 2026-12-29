@@ -1614,7 +1614,11 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
     # pad with empty headers for initial columns if necessary
     headers_pad = 0
     if headers and len(rows) > 0:
-        headers_pad = max(0, len(rows[0]) - len(headers))
+        max_row_len = max(
+            (len(r) for r in rows if not _is_separating_line(r)),
+            default=0,
+        )
+        headers_pad = max(0, max_row_len - len(headers))
         headers = [""] * headers_pad + headers
 
     return rows, headers, headers_pad
@@ -2393,8 +2397,6 @@ def tabulate(
             elif align != "global":
                 aligns[idx] = align
     minwidths = [width_fn(h) + min_padding for h in headers] if headers else [0] * len(cols)
-    if len(minwidths) < len(cols):
-        minwidths += [0] * (len(cols) - len(minwidths))
     aligns_copy = aligns.copy()
     # Reset alignments in copy of alignments list to "left" for 'colon_grid' format,
     # which enforces left alignment in the text output of the data.
