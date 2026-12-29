@@ -745,3 +745,15 @@ def test_short_headers_keep_trailing_columns():
     # Header should be left-padded to align with the correct column
     grid_result = tabulate([["a"], ["b", "KEEP"]], headers=["tail"], tablefmt="grid")
     assert "|    | tail   |" in grid_result, "header not left-padded correctly"
+
+
+def test_disable_numparse_with_maxcolwidths():
+    "Regression: disable_numparse honored with maxcolwidths (issue #428/#448)"
+    result = tabulate(
+        [["ports", "str", "comma-separated port list", "80,443"]],
+        ["name", "type", "desc", "default"],
+        tablefmt="grid",
+        disable_numparse=True,
+        maxcolwidths=40,
+    )
+    assert "80,443" in result
