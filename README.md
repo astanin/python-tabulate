@@ -1270,6 +1270,12 @@ python3 -m pip install pytest-doctestplus[md]
 python3 -m doctest README.md
 ```
 
+Contributing
+------------
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines. In short: open an
+issue first, one concern per PR, and maintain 100% test coverage.
+
 Contributors
 ------------
 
