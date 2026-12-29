@@ -1319,6 +1319,8 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
     if valtype is str:
         return f"{val}"
     elif valtype is int:
+        if isinstance(val, bytes):
+            val = str(val, "utf-8", errors="replace")
         if isinstance(val, str):
             val_striped = val.encode("unicode_escape").decode("utf-8")
             colored = re.search(r"(\\[xX]+[0-9a-fA-F]+\[\d+[mM]+)([0-9.]+)(\\.*)$", val_striped)
@@ -1352,7 +1354,7 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
                 return format(val, floatfmt)
             try:
                 return format(float(val), floatfmt)
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, OverflowError):
                 return f"{val}"
     else:
         return f"{val}"

@@ -598,3 +598,15 @@ def test_github_escape_pipe_character():
     result = tabulate([["foo|bar"]], headers=("spam|eggs",), tablefmt="github")
     expected = "| spam\\|eggs   |\n|:------------|\n| foo\\|bar     |"
     assert_equal(expected, result)
+
+
+def test_overflow_error_with_huge_int():
+    "Regression: OverflowError with very large integers (issue #565)"
+    result = tabulate([[1.5], [10**400]])
+    assert "1.5" in result
+
+
+def test_bytes_with_intfmt():
+    "Regression: bytes cells with intfmt (issue #566)"
+    result = tabulate([[b"123"]], intfmt=",")
+    assert "123" in result
