@@ -793,6 +793,12 @@ _ansi_escape_pat = rf"""
         [\x20-\x2f]*  # intermediate bytes
         [\x40-\x7e]   # final byte
     |
+        # escape sequences with intermediate bytes (ECMA-35 nF)
+        {_esc}[\x20-\x2f]+[\x30-\x7e]
+    |
+        # shift out / shift in
+        [\x0e\x0f]
+    |
         # terminal hyperlinks
         {_osc}8;        # OSC opening
         (\w+=\w+:?)*    # key=value params list (submatch 2)
@@ -1091,7 +1097,7 @@ def _strip_ansi(s):
     if isinstance(s, str):
         return _ansi_codes.sub(r"\4", s)
     else:  # a bytestring
-        return _ansi_codes_bytes.sub(r"\4", s)
+        return _ansi_codes_bytes.sub(rb"\4", s)
 
 
 def _visible_width(s):
@@ -1319,6 +1325,8 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
     if valtype is str:
         return f"{val}"
     elif valtype is int:
+        if isinstance(val, bytes) and _ansi_codes_bytes.search(val):
+            val = _to_str(val)
         if isinstance(val, str):
             val_striped = val.encode("unicode_escape").decode("utf-8")
             colored = re.search(r"(\\[xX]+[0-9a-fA-F]+\[\d+[mM]+)([0-9.]+)(\\.*)$", val_striped)
@@ -1339,6 +1347,7 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
     elif valtype is float:
         is_a_colored_number = has_invisible and isinstance(val, (str, bytes))
         if is_a_colored_number:
+            val = _to_str(val)
             raw_val = _strip_ansi(val)
             try:
                 formatted_val = format(float(raw_val), floatfmt)
@@ -1637,23 +1646,29 @@ def _wrap_text_to_colwidths(
                 continue
 
             if width is not None:
+                ansi_codes = _ansi_codes_bytes if isinstance(cell, bytes) else _ansi_codes
+                if isinstance(cell, (str, bytes)) and ansi_codes.search(cell):
+                    if _type(cell, numparse=numparse) in (int, float):
+                        # Like plain numbers, format these later without wrapping.
+                        new_row.append(cell)
+                        continue
+                    # Preserve the original text and its terminal formatting.
+                    casted_cell = _to_str(cell)
+                else:
+                    # Cast based on our internal type handling.
+                    casted_cell = (
+                        missingval
+                        if cell is None
+                        else (
+                            str(cell)
+                            if cell == "" or _isnumber(cell)
+                            else str(_type(cell, numparse)(cell))
+                        )
+                    )
                 wrapper = _CustomTextWrap(
                     width=width,
                     break_long_words=break_long_words,
                     break_on_hyphens=break_on_hyphens,
-                )
-                # Cast based on our internal type handling. Any future custom
-                # formatting of types (such as datetimes) may need to be more
-                # explicit than just `str` of the object. Also doesn't work for
-                # custom floatfmt/intfmt, nor with any missing/blank cells.
-                casted_cell = (
-                    missingval
-                    if cell is None
-                    else (
-                        str(cell)
-                        if cell == "" or _isnumber(cell)
-                        else str(_type(cell, numparse)(cell))
-                    )
                 )
                 wrapped = [
                     "\n".join(wrapper.wrap(line))
