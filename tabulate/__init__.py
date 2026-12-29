@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable, Sized
 import dataclasses
 from dataclasses import dataclass
 from decimal import Decimal
-from functools import partial, reduce
+from functools import partial
 from html import escape as htmlescape
 from importlib.metadata import PackageNotFoundError, version
 import io
@@ -756,6 +756,9 @@ multiline_formats = {
 
 _multiline_codes = re.compile(r"\r|\n|\r\n")
 _multiline_codes_bytes = re.compile(b"\r|\n|\r\n")
+_line_split = re.compile(r"[\r\n]")
+# str.splitlines() recognizes additional boundaries beyond CR and LF.
+_line_break = re.compile(r"[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]")
 
 # Handle ANSI escape sequences for both control sequence introducer (CSI) and
 # operating system command (OSC). Both of these begin with 0x1b (or octal 033),
@@ -862,7 +865,7 @@ def _isnumber_with_thousands_separator(string):
     except (UnicodeDecodeError, AttributeError):
         pass
 
-    return bool(re.match(_float_with_thousands_separators, string))
+    return bool(_float_with_thousands_separators.match(string))
 
 
 def _isconvertible(conv, string):
@@ -904,24 +907,17 @@ def _isnumber(string):
     True
 
     """
+    if type(string) in (float, int):
+        return True
+    try:
+        number = float(string)
+    except (ValueError, TypeError):
+        return False
+    # Accept explicit special values, but exclude numeric strings that overflow.
     return (
-        # fast path
-        type(string) in (float, int)
-        # covers 'NaN', +/- 'inf', and eg. '1e2', as well as any type
-        # convertible to int/float.
-        or (
-            _isconvertible(float, string)
-            and (
-                # some other type convertible to float
-                not isinstance(string, (str, bytes))
-                # or, a numeric string eg. "1e1...", "NaN", ..., but isn't
-                # just an over/underflow
-                or (
-                    not (math.isinf(float(string)) or math.isnan(float(string)))
-                    or string.lower() in ["inf", "-inf", "nan"]
-                )
-            )
-        )
+        not isinstance(string, (str, bytes))
+        or math.isfinite(number)
+        or string.lower() in ("inf", "-inf", "nan")
     )
 
 
@@ -932,6 +928,8 @@ def _isint(string, inttype=int):
     >>> _isint("123.45")
     False
     """
+    if type(string) is str and inttype is int:
+        return _isconvertible(int, string)
     return (
         type(string) is inttype
         or (
@@ -979,33 +977,40 @@ def _type(string, has_invisible=True, numparse=True):
 
     """
 
+    if string is None:
+        return type(None)
+    if type(string) is bool:
+        return bool
+    if type(string) is int or type(string) is float:
+        return type(string) if numparse else str
+
     if has_invisible and isinstance(string, (str, bytes)):
         string = _strip_ansi(string)
 
-    if string is None or (isinstance(string, (bytes, str)) and not string):
+    if isinstance(string, (bytes, str)) and not string:
         return type(None)
     elif hasattr(string, "isoformat"):  # datetime.datetime, date, and time
         return str
     elif _isbool(string):
         return bool
-    elif numparse and (
-        _isint(string)
-        or (
+    if numparse:
+        if type(string) is str:
+            first = string[0]
+            # Only inf and nan can start with an ASCII letter.
+            if first.isascii() and first.isalpha() and first not in "iInN":
+                return str
+        if _isint(string):
+            return int
+        # The separator pattern also matches an empty value before a final newline.
+        if (
             isinstance(string, str)
+            and (type(string) is not str or "," in string or string == "\n")
             and _isnumber_with_thousands_separator(string)
-            and "." not in string
-        )
-    ):
-        return int
-    elif numparse and (
-        _isnumber(string)
-        or (isinstance(string, str) and _isnumber_with_thousands_separator(string))
-    ):
-        return float
-    elif isinstance(string, bytes):
-        return bytes
-    else:
-        return str
+        ):
+            return float if "." in string else int
+        if _isnumber(string):
+            return float
+    return bytes if isinstance(string, bytes) else str
 
 
 def _afterpoint(string):
@@ -1044,8 +1049,9 @@ def _padleft(width, s):
     True
 
     """
-    fmt = f"{{0:>{width}s}}"
-    return fmt.format(s)
+    if type(s) is str and type(width) is int and width >= 0:
+        return s.rjust(width)
+    return format(s, f">{width}s")
 
 
 def _padright(width, s):
@@ -1055,8 +1061,9 @@ def _padright(width, s):
     True
 
     """
-    fmt = f"{{0:<{width}s}}"
-    return fmt.format(s)
+    if type(s) is str and type(width) is int and width >= 0:
+        return s.ljust(width)
+    return format(s, f"<{width}s")
 
 
 def _padboth(width, s):
@@ -1066,8 +1073,7 @@ def _padboth(width, s):
     True
 
     """
-    fmt = f"{{0:^{width}s}}"
-    return fmt.format(s)
+    return format(s, f"^{width}s")
 
 
 def _padnone(ignore_width, s):
@@ -1089,8 +1095,12 @@ def _strip_ansi(s):
 
     """
     if isinstance(s, str):
+        if type(s) is str and "\x1b" not in s:
+            return s
         return _ansi_codes.sub(r"\4", s)
     else:  # a bytestring
+        if type(s) is bytes and b"\x1b" not in s:
+            return s
         return _ansi_codes_bytes.sub(r"\4", s)
 
 
@@ -1114,6 +1124,8 @@ def _visible_width(s):
         # Otherwise, coerce to string, guaranteed to be without any control codes,
         # we can use wcswidth() directly.
         return wcwidth.wcswidth(str(s))
+    if type(s) is str and "\x1b" not in s:
+        return len(s)
     if isinstance(s, (str, bytes)):
         return len(_strip_ansi(s))
     else:
@@ -1121,15 +1133,20 @@ def _visible_width(s):
 
 
 def _is_multiline(s):
+    if type(s) is str:
+        return "\n" in s or "\r" in s
+    if type(s) is bytes:
+        return b"\n" in s or b"\r" in s
     if isinstance(s, str):
-        return bool(re.search(_multiline_codes, s))
-    else:  # a bytestring
-        return bool(re.search(_multiline_codes_bytes, s))
+        return bool(_multiline_codes.search(s))
+    return bool(_multiline_codes_bytes.search(s))
 
 
 def _multiline_width(multiline_s, line_width_fn=len):
     """Visible width of a potentially multiline content."""
-    return max(map(line_width_fn, re.split("[\r\n]", multiline_s)))
+    if type(multiline_s) is str and "\n" not in multiline_s and "\r" not in multiline_s:
+        return line_width_fn(multiline_s)
+    return max(map(line_width_fn, _line_split.split(multiline_s)))
 
 
 def _choose_width_fn(has_invisible, enable_widechars, is_multiline):
@@ -1191,7 +1208,9 @@ def _align_column_choose_width_fn(has_invisible, enable_widechars, is_multiline)
 
 def _align_column_multiline_width(multiline_s, line_width_fn=len):
     """Visible width of a potentially multiline content."""
-    return list(map(line_width_fn, re.split("[\r\n]", multiline_s)))
+    if type(multiline_s) is str and "\n" not in multiline_s and "\r" not in multiline_s:
+        return [line_width_fn(multiline_s)]
+    return list(map(line_width_fn, _line_split.split(multiline_s)))
 
 
 def _flat_list(nested_list):
@@ -1223,22 +1242,19 @@ def _align_column(
     maxwidth = max(max(_flat_list(s_widths)), minwidth)
     # TODO: refactor column alignment in single-line and multiline modes
     if is_multiline:
-        if not enable_widechars and not has_invisible:
-            padded_strings = [
-                "\n".join([padfn(maxwidth, s) for s in ms.splitlines()]) for ms in strings
-            ]
-        else:
-            # enable wide-character width corrections
-            s_lens = [[len(s) for s in re.split("[\r\n]", ms)] for ms in strings]
-            visible_widths = [
-                [maxwidth - (w - ln) for w, ln in zip(mw, ml)] for mw, ml in zip(s_widths, s_lens)
-            ]
-            # wcswidth and _visible_width don't count invisible characters;
-            # padfn doesn't need to apply another correction
-            padded_strings = [
-                "\n".join([padfn(w, s) for s, w in zip((ms.splitlines() or ms), mw)])
-                for ms, mw in zip(strings, visible_widths)
-            ]
+        padded_strings = []
+        for cell, widths in zip(strings, s_widths):
+            if type(cell) is str and cell and not _line_break.search(cell):
+                padded_strings.append(padfn(maxwidth + len(cell) - widths[0], cell))
+            elif not enable_widechars and not has_invisible:
+                padded_strings.append("\n".join(padfn(maxwidth, s) for s in cell.splitlines()))
+            else:
+                # Correct for invisible and wide characters using the same splits as widths.
+                lengths = map(len, _line_split.split(cell))
+                adjusted = [maxwidth + n - w for n, w in zip(lengths, widths)]
+                padded_strings.append(
+                    "\n".join(padfn(w, s) for s, w in zip(cell.splitlines(), adjusted))
+                )
     else:  # single-line cell values
         if not enable_widechars and not has_invisible:
             padded_strings = [padfn(maxwidth, s) for s in strings]
@@ -1253,24 +1269,29 @@ def _align_column(
 
 
 def _more_generic(type1, type2):
-    types = {
-        type(None): 0,
-        bool: 1,
-        int: 2,
-        float: 3,
-        bytes: 4,
-        str: 5,
-    }
-    invtypes = {
-        5: str,
-        4: bytes,
-        3: float,
-        2: int,
-        1: bool,
-        0: type(None),
-    }
-    moregeneric = max(types.get(type1, 5), types.get(type2, 5))
-    return invtypes[moregeneric]
+    if type1 is type(None):
+        r1 = 0
+    elif type1 is bool:
+        r1 = 1
+    elif type1 is int:
+        r1 = 2
+    elif type1 is float:
+        r1 = 3
+    elif type1 is bytes:
+        r1 = 4
+    else:
+        return str
+    if type2 is type(None):
+        return type1
+    if type2 is bool:
+        return type1 if r1 >= 1 else bool
+    if type2 is int:
+        return type1 if r1 >= 2 else int
+    if type2 is float:
+        return type1 if r1 >= 3 else float
+    if type2 is bytes:
+        return type1 if r1 >= 4 else bytes
+    return str
 
 
 def _column_type(strings, has_invisible=True, numparse=True):
@@ -1295,8 +1316,14 @@ def _column_type(strings, has_invisible=True, numparse=True):
     True
 
     """
-    types = [_type(s, has_invisible, numparse) for s in strings]
-    return reduce(_more_generic, types, bool)
+    column_type = bool
+    for s in strings:
+        cell_type = _type(s, has_invisible, numparse)
+        if cell_type is str:
+            return str
+        if cell_type is not column_type:
+            column_type = _more_generic(column_type, cell_type)
+    return column_type
 
 
 def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
@@ -1361,7 +1388,7 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
 def _align_header(header, alignment, width, visible_width, is_multiline=False, width_fn=None):
     "Pad string header to width chars given known visible_width of the header."
     if is_multiline:
-        header_lines = re.split(_multiline_codes, header)
+        header_lines = _multiline_codes.split(header)
         padded_lines = [_align_header(h, alignment, width, width_fn(h)) for h in header_lines]
         return "\n".join(padded_lines)
     # else: not multiline
@@ -2512,11 +2539,17 @@ def _build_simple_row(padded_cells: list[list], rowfmt: DataRow) -> str:
     escape_map: dict = rowfmt.escape_map
 
     if escape_map:
-
-        def escape_char(c):
-            return escape_map.get(c, c)
-
-        escaped_cells = ["".join(map(escape_char, cell)) for cell in padded_cells]
+        translation = None
+        if type(escape_map) is dict and all(
+            type(k) is str and len(k) == 1 and isinstance(v, str) for k, v in escape_map.items()
+        ):
+            translation = str.maketrans(escape_map)
+        escaped_cells = [
+            cell.translate(translation)
+            if translation is not None and type(cell) is str
+            else "".join(escape_map.get(c, c) for c in cell)
+            for cell in padded_cells
+        ]
     else:
         escaped_cells = padded_cells
 
@@ -2563,11 +2596,11 @@ def _append_multiline_row(
     colwidths = [w - 2 * pad for w in padded_widths]
     cells_lines = [c.splitlines() for c in padded_multiline_cells]
     nlines = max(map(len, cells_lines))  # number of lines in the row
-    # vertically pad cells where some lines are missing
-    # cells_lines = [
-    #     (cl + [" " * w] * (nlines - len(cl))) for cl, w in zip(cells_lines, colwidths)
-    # ]
+    if nlines == 1:
+        row = [cl[0] if cl else " " * w for cl, w in zip(cells_lines, colwidths)]
+        return _append_basic_row(lines, _pad_row(row, pad), colwidths, colaligns, rowfmt)
 
+    # Vertically pad cells where some lines are missing.
     cells_lines = [
         _align_cell_veritically(cl, nlines, w, rowalign) for cl, w in zip(cells_lines, colwidths)
     ]
