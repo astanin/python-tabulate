@@ -2352,11 +2352,8 @@ def tabulate(
         fmt = _table_formats.get(tablefmt, _table_formats["simple"])
     else:
         fmt = tablefmt
-    escape_map = None
-    for rowfmt in (fmt.datarow, fmt.headerrow):
-        if isinstance(rowfmt, DataRow) and rowfmt.escape_map:
-            escape_map = rowfmt.escape_map
-            break
+    data_escape_map = fmt.datarow.escape_map if isinstance(fmt.datarow, DataRow) else None
+    header_escape_map = fmt.headerrow.escape_map if isinstance(fmt.headerrow, DataRow) else None
 
     # format rows and columns, convert numeric values to strings
     cols = list(izip_longest(*list_of_lists))
@@ -2389,13 +2386,10 @@ def tabulate(
 
     # Apply escape_map after _format() converts cells to strings but before
     # width measurement, so escaped widths are accounted for (issue #244).
-    if escape_map:
-        cols = [["".join(escape_map.get(ch, ch) for ch in cell) for cell in c] for c in cols]
-        if headers:
-            headers = [
-                "".join(escape_map.get(ch, ch) for ch in h) if isinstance(h, str) else h
-                for h in headers
-            ]
+    if data_escape_map:
+        cols = [["".join(data_escape_map.get(ch, ch) for ch in cell) for cell in c] for c in cols]
+    if header_escape_map and headers:
+        headers = ["".join(header_escape_map.get(ch, ch) for ch in h) for h in headers]
 
     # align columns
     # first set global alignment

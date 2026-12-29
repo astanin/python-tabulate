@@ -828,7 +828,6 @@ def test_bytes_with_intfmt():
     result = tabulate([[b"123"]], intfmt=",")
     assert "123" in result
 
-
     # All lines must have consistent width (issue #244)
     lines = result.split("\n")
     widths = {len(line) for line in lines}
