@@ -483,3 +483,22 @@ def test_inprocess_jsonl_malformed_headers():
     )
     # output should still be produced (graceful fallback), with raw keys as headers
     assert out.strip() != ""
+
+
+def test_inprocess_stdout_not_closed():
+    """Regression: _main() must not close sys.stdout when outfile='-'.
+
+    Uses a plain io.StringIO (not _UnclosableStringIO) so that a
+    regression back to 'with sys.stdout as out:' would close the
+    stream and fail this test.
+    """
+    fake_stdout = io.StringIO()
+    stdin = io.StringIO(sample_input())
+    with (
+        patch("sys.argv", ["tabulate"]),
+        patch("sys.stdin", stdin),
+        patch("sys.stdout", fake_stdout),
+    ):
+        _main()
+    assert not fake_stdout.closed, "sys.stdout was closed by _main()"
+    assert fake_stdout.getvalue().strip() != "", "no output produced"
