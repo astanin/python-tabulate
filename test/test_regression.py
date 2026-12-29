@@ -712,3 +712,27 @@ def test_multiple_separating_lines_no_dropped_rows():
     result = tabulate(data, tablefmt="grid")
     for val in ["A", "B", "C", "D"]:
         assert val in result, f"{val} dropped from output"
+
+
+def test_rowalign_with_separating_line():
+    "Regression: SEPARATING_LINE doesn't consume rowalign values (issue #508)"
+    from tabulate import SEPARATING_LINE
+
+    data = [["A\nB", "x"], SEPARATING_LINE, ["C\nD", "y"]]
+    result = tabulate(data, tablefmt="grid", rowalign=["top", "bottom"])
+    lines = result.split("\n")
+    # 'y' should be bottom-aligned (in the D row, not the C row)
+    y_line = next(line for line in lines if "y" in line)
+    c_line = next(line for line in lines if "| C" in line)
+    # y is in a different line than C (bottom-aligned)
+    assert y_line != c_line, "rowalign consumed by SEPARATING_LINE"
+
+
+def test_trailing_separating_line_with_linebetweenrows():
+    "Regression: trailing SEPARATING_LINE with linebetweenrows format (issue #508 edge case)"
+    from tabulate import SEPARATING_LINE
+
+    data = [["A"], ["B"], SEPARATING_LINE]
+    result = tabulate(data, tablefmt="grid")
+    assert "A" in result
+    assert "B" in result

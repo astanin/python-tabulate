@@ -2454,8 +2454,8 @@ def tabulate(
         tablefmt = _table_formats.get(tablefmt, _table_formats["simple"])
 
     ra_default = rowalign if isinstance(rowalign, str) else None
-    _reinsert_separating_lines(rows, separating_lines)
     rowaligns = _expand_iterable(rowalign, len(rows), ra_default)
+    _reinsert_separating_lines(rows, separating_lines)
 
     return _format_table(
         tablefmt,
@@ -2646,7 +2646,10 @@ def _format_table(
 
     if rows and fmt.linebetweenrows and "linebetweenrows" not in hidden:
         # initial rows with a line below
-        for row, ralign in zip(rows[:-1], rowaligns):
+        # rowaligns is sized to data rows only (before SEPARATING_LINEs were
+        # reinserted), so advance it only for non-separating rows (issue #508)
+        rowalign_iter = iter(rowaligns)
+        for row in rows[:-1]:
             if row != SEPARATING_LINE:
                 append_row(
                     lines,
@@ -2654,18 +2657,20 @@ def _format_table(
                     padded_widths,
                     colaligns,
                     fmt.datarow,
-                    rowalign=ralign,
+                    rowalign=next(rowalign_iter, None),
                 )
             _append_line(lines, padded_widths, colaligns, fmt.linebetweenrows)
         # the last row without a line below
-        append_row(
-            lines,
-            pad_row(rows[-1], pad),
-            padded_widths,
-            colaligns,
-            fmt.datarow,
-            rowalign=rowaligns[-1],
-        )
+        last_row = rows[-1]
+        if last_row != SEPARATING_LINE:
+            append_row(
+                lines,
+                pad_row(last_row, pad),
+                padded_widths,
+                colaligns,
+                fmt.datarow,
+                rowalign=next(rowalign_iter, None),
+            )
     else:
         separating_line = (
             fmt.linebetweenrows
