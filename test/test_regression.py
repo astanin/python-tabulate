@@ -702,3 +702,13 @@ def test_generator_rowalign():
     "Regression: generator rowalign accepted (issue #434 hardening)"
     result = tabulate([[1, 2], [3, 4]], rowalign=(x for x in ["top", "bottom"]))
     assert result is not None
+
+
+def test_multiple_separating_lines_no_dropped_rows():
+    "Regression: multiple SEPARATING_LINEs don't drop rows (issue #508)"
+    from tabulate import SEPARATING_LINE
+
+    data = [["A"], SEPARATING_LINE, ["B"], SEPARATING_LINE, ["C"], ["D"]]
+    result = tabulate(data, tablefmt="grid")
+    for val in ["A", "B", "C", "D"]:
+        assert val in result, f"{val} dropped from output"

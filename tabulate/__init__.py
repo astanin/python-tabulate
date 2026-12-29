@@ -2454,8 +2454,8 @@ def tabulate(
         tablefmt = _table_formats.get(tablefmt, _table_formats["simple"])
 
     ra_default = rowalign if isinstance(rowalign, str) else None
-    rowaligns = _expand_iterable(rowalign, len(rows), ra_default)
     _reinsert_separating_lines(rows, separating_lines)
+    rowaligns = _expand_iterable(rowalign, len(rows), ra_default)
 
     return _format_table(
         tablefmt,
