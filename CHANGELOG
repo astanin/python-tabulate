@@ -34,7 +34,20 @@
   emits trailing whitespace on lines).
   Add support of CSV and JSONL input data in CLI utility.
   Add support for Python 3.15.
-  Various bug fixes.
+
+  BUG FIXES:
+  Fix OSC 8 hyperlink regex causing exponential backtracking (ReDoS,
+  #554). Fix _strip_ansi() TypeError on bytes input (#555). Fix
+  TypeError with iterator rows and headers="keys" (#515). Accept
+  tuples and generators for rowalign/maxcolwidths (#434). Honor
+  disable_numparse with maxcolwidths (#428, #448). Fix pandas NA
+  ambiguous truth value with maxcolwidths (#429). Fix grid formats
+  silently dropping rows with multiple SEPARATING_LINEs (#508). Fix
+  short headers silently dropping trailing columns (#494). Fix
+  pipe/github/latex column misalignment from post-width escaping
+  (#244, #241). Fix OverflowError with very large integers (#565).
+  Fix TypeError with bytes cells and intfmt (#566). Fix TypeError
+  with bytes cell next to ANSI string (#571).
 - 0.10.0: Add support for Python 3.11, 3.12, 3.13, 3.14.
   Drop support for Python 3.7, 3.8, 3.9.
   PRESERVE_STERILITY global is replaced with preserve_sterility function argument.

@@ -1266,9 +1266,11 @@ individual Python versions.
 To test the "doctest" examples and their outputs in `README.md`:
 
 ```shell
-python3 -m pip install pytest-doctestplus[md]
-python3 -m doctest README.md
+pytest --doctest-glob="README.md"
 ```
+
+README doctests are included in the default test run (see `addopts` in
+`pyproject.toml`).
 
 Contributors
 ------------
