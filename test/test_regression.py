@@ -219,7 +219,7 @@ def test_latex_escape_special_chars():
         [
             r"\begin{tabular}{l}",
             r"\hline",
-            r" foo\^{}bar     \\",
+            r" foo\^{}bar                                                      \\",
             r"\hline",
             r" \&\%\^{}\_\$\#\{\}\ensuremath{<}\ensuremath{>}\textasciitilde{} \\",
             r"\hline",
@@ -596,9 +596,9 @@ def test_asciidoc_without_trailing_whitespace():
 
 
 def test_github_escape_pipe_character():
-    "Regression: github format must escape pipe character with a backslash (issue #241)"
+    "Regression: github format escapes pipe char and aligns columns (issues #241, #244)"
     result = tabulate([["foo|bar"]], headers=("spam|eggs",), tablefmt="github")
-    expected = "| spam\\|eggs   |\n|:------------|\n| foo\\|bar     |"
+    expected = "| spam\\|eggs   |\n|:-------------|\n| foo\\|bar     |"
     assert_equal(expected, result)
 
 
@@ -827,3 +827,20 @@ def test_bytes_with_intfmt():
     "Regression: bytes cells with intfmt (issue #566)"
     result = tabulate([[b"123"]], intfmt=",")
     assert "123" in result
+
+
+    # All lines must have consistent width (issue #244)
+    lines = result.split("\n")
+    widths = {len(line) for line in lines}
+    assert len(widths) == 1, f"misaligned columns: widths={widths}"
+
+
+def test_latex_escape_alignment():
+    "Regression: latex escaped cells align columns (issue #244)"
+    result = tabulate(
+        {"col1": ["first", "a_long_second_row", "third_row"], "col2": [1, 2, 3]},
+        tablefmt="latex",
+    )
+    data_lines = [line for line in result.split("\n") if "&" in line]
+    widths = {len(line) for line in data_lines}
+    assert len(widths) == 1, f"misaligned latex columns: widths={widths}"

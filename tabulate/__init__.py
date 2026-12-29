@@ -2345,6 +2345,19 @@ def tabulate(
         is_multiline = False
     width_fn = _choose_width_fn(has_invisible, enable_widechars, is_multiline)
 
+    # Resolve tablefmt to a TableFormat early so we can apply escape_map
+    # before width calculation (issue #244). Escaping after padding causes
+    # column misalignment because escaped cells become wider.
+    if not isinstance(tablefmt, TableFormat):
+        fmt = _table_formats.get(tablefmt, _table_formats["simple"])
+    else:
+        fmt = tablefmt
+    escape_map = None
+    for rowfmt in (fmt.datarow, fmt.headerrow):
+        if isinstance(rowfmt, DataRow) and rowfmt.escape_map:
+            escape_map = rowfmt.escape_map
+            break
+
     # format rows and columns, convert numeric values to strings
     cols = list(izip_longest(*list_of_lists))
     numparses = _expand_numparse(disable_numparse, len(cols))
@@ -2373,6 +2386,16 @@ def tabulate(
             cols, coltypes, float_formats, int_formats, missing_vals
         )
     ]
+
+    # Apply escape_map after _format() converts cells to strings but before
+    # width measurement, so escaped widths are accounted for (issue #244).
+    if escape_map:
+        cols = [["".join(escape_map.get(ch, ch) for ch in cell) for cell in c] for c in cols]
+        if headers:
+            headers = [
+                "".join(escape_map.get(ch, ch) for ch in h) if isinstance(h, str) else h
+                for h in headers
+            ]
 
     # align columns
     # first set global alignment
@@ -2519,18 +2542,10 @@ def _build_simple_row(padded_cells: list[list], rowfmt: DataRow) -> str:
     begin = rowfmt.begin
     sep = rowfmt.sep
     end = rowfmt.end
-    escape_map: dict = rowfmt.escape_map
 
-    if escape_map:
-
-        def escape_char(c):
-            return escape_map.get(c, c)
-
-        escaped_cells = ["".join(map(escape_char, cell)) for cell in padded_cells]
-    else:
-        escaped_cells = padded_cells
-
-    return (begin + sep.join(escaped_cells) + end).rstrip()
+    # escape_map is applied earlier in tabulate() before width calculation
+    # (issue #244), so cells arriving here are already escaped.
+    return (begin + sep.join(padded_cells) + end).rstrip()
 
 
 def _build_row(
