@@ -1570,10 +1570,15 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
             ]
 
         elif headers == "keys" and len(rows) > 0:
-            # keys are column indices
-            if not _is_separating_line(rows[0]):
-                rows[0] = list(rows[0])
-            headers = list(map(str, range(len(rows[0]))))
+            # keys are column indices — find first non-separating data row
+            for i, r in enumerate(rows):
+                if not _is_separating_line(r):
+                    if not isinstance(r, list):
+                        rows[i] = list(r)
+                    headers = list(map(str, range(len(rows[i]))))
+                    break
+            else:
+                headers = []
 
     # take headers from the first row if necessary
     if headers == "firstrow" and len(rows) > 0:

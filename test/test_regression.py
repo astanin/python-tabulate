@@ -666,10 +666,12 @@ def test_iterator_rows_with_headers_keys():
 
 
 def test_separating_line_first_row_with_headers_keys():
-    "Regression: SEPARATING_LINE as first row with headers='keys' (issue #515 branch coverage)"
+    "Regression: SEPARATING_LINE as first row finds first data row for headers (issue #515)"
     from tabulate import SEPARATING_LINE
 
     result = tabulate([SEPARATING_LINE, [1, 2]], headers="keys", tablefmt="plain")
-    expected = "  0\n\n  1"
+    expected = "  0    1\n\n  1    2"
     assert_equal(expected, result)
-
+    # Also with iterator as the data row
+    result2 = tabulate([SEPARATING_LINE, iter([1, 2])], headers="keys", tablefmt="plain")
+    assert_equal(expected, result2)
