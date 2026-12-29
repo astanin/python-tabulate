@@ -645,3 +645,12 @@ def test_osc8_params_with_hyphens_and_empty_values():
     ]
     for s, expected in cases:
         assert_equal(expected, _strip_ansi(s))
+
+
+def test_strip_ansi_bytes():
+    "Regression: _strip_ansi() works on bytes input (issue #555)"
+    from tabulate import _strip_ansi
+
+    assert_equal(b"link", _strip_ansi(b"\x1b]8;;https://ex.com\x1b\\link\x1b]8;;\x1b\\"))
+    assert_equal(b"red text", _strip_ansi(b"\x1b[31mred\x1b[0m text"))
+    assert_equal(b"hello", _strip_ansi(b"hello"))
