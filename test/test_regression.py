@@ -602,20 +602,29 @@ def test_github_escape_pipe_character():
 
 def test_osc8_redos_payload_completes():
     "Regression: OSC 8 ReDoS payload must complete in linear time (issue #554)"
+    import os
     import subprocess
     import sys
 
-    # This payload caused exponential backtracking with the old (\\w+=\\w+:?)* pattern.
+    # This payload caused exponential backtracking with the old (\w+=\w+:?)* pattern.
     # At 96 bytes it took >2.5s (extrapolates to hours at larger sizes).
-    # With the fix it completes in microseconds. Use a subprocess with timeout
-    # for a deterministic check that doesn't depend on wall-clock assertions.
+    # With the fix it completes in microseconds.
     payload = "\x1b]8;a=" + "aaaa=" * 24  # 126 bytes — would take hours unpatched
+
+    # In-process call (fast, always works)
+    result_inprocess = tabulate([[payload]])
+    assert result_inprocess is not None
+
+    # Subprocess call with timeout (deterministic, catches regressions)
+    # Set cwd to repo root so `import tabulate` resolves correctly
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     code = f"import tabulate; tabulate.tabulate([[{payload!r}]]); print('OK')"
     result = subprocess.run(
         [sys.executable, "-c", code],
         capture_output=True,
         text=True,
         timeout=10,
+        cwd=repo_root,
     )
     assert result.returncode == 0, f"subprocess failed: {result.stderr}"
     assert "OK" in result.stdout
