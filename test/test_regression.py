@@ -821,3 +821,9 @@ def test_bytes_cell_next_to_ansi_string():
     result = tabulate([[b"1.2", "\x1b[31mx\x1b[0m"], [b"2.3", "y"]])
     assert "1.2" in result
     assert "2.3" in result
+
+
+def test_bytes_with_intfmt():
+    "Regression: bytes cells with intfmt (issue #566)"
+    result = tabulate([[b"123"]], intfmt=",")
+    assert "123" in result
