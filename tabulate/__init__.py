@@ -2494,8 +2494,9 @@ def _expand_iterable(original, num_desired, default):
     If `original` is not a list to begin with (i.e. scalar value) a list of
     length `num_desired` completely populated with `default will be returned
     """
-    if isinstance(original, Iterable) and not isinstance(original, str):
-        return list(original) + [default] * (num_desired - len(original))
+    if isinstance(original, Iterable) and not isinstance(original, (str, bytes)):
+        orig = list(original)
+        return orig + [default] * (num_desired - len(orig))
     else:
         return [default] * num_desired
 

@@ -696,3 +696,9 @@ def test_tuple_rowalign_and_maxcolwidths():
         tabulate([[1, 2], [3, 4]], rowalign=["top", "bottom"]),
         tabulate([[1, 2], [3, 4]], rowalign=("top", "bottom")),
     )
+
+
+def test_generator_rowalign():
+    "Regression: generator rowalign accepted (issue #434 hardening)"
+    result = tabulate([[1, 2], [3, 4]], rowalign=(x for x in ["top", "bottom"]))
+    assert result is not None
