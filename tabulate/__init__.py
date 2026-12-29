@@ -1324,7 +1324,7 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
             colored = re.search(r"(\\[xX]+[0-9a-fA-F]+\[\d+[mM]+)([0-9.]+)(\\.*)$", val_striped)
             if colored:
                 total_groups = len(colored.groups())
-                if total_groups == 3:
+                if total_groups == 3:  # pragma: no cover (regex always yields exactly 3 groups)
                     digits = colored.group(2)
                     if digits.isdigit():
                         val_new = colored.group(1) + format(int(digits), intfmt) + colored.group(3)

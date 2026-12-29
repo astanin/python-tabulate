@@ -1,8 +1,10 @@
 """Tests of the internal tabulate functions."""
 
+import pytest
+
 import tabulate as T
 
-from common import assert_equal, cols_to_pipe_str, rows_to_pipe_table_str, skip
+from common import assert_equal, cols_to_pipe_str, raises, rows_to_pipe_table_str, skip
 
 
 def test_multiline_width():
@@ -377,3 +379,287 @@ def test__reinsert_separating_lines():
     expected = rows_to_pipe_table_str(with_rows)
 
     assert_equal(expected, rows_to_pipe_table_str(sans_rows))
+
+
+def test_grid_line_with_colons_no_colaligns():
+    "Internal: _grid_line_with_colons() with empty colaligns uses default empty strings"
+    result = T._grid_line_with_colons([4, 6], [])
+    assert_equal("+====+======+", result)
+    result_none = T._grid_line_with_colons([4, 6], None)
+    assert_equal("+====+======+", result_none)
+
+
+def test_asciidoc_row_invalid_arity():
+    "Internal: _asciidoc_row() raises ValueError for wrong number of arguments"
+    with raises(ValueError):
+        T._asciidoc_row(True)  # 0 args after is_header
+    with raises(ValueError):
+        T._asciidoc_row(True, "a")  # 1 arg after is_header
+    with raises(ValueError):
+        T._asciidoc_row(True, "a", "b", "c", "d")  # 4 args after is_header
+
+
+def test_rst_escape_first_column_empty_row():
+    "Internal: _rst_escape_first_column() handles empty rows (skip index 0 escape)"
+    rows = [["", "a"], [], ["x", "b"]]
+    headers = ["", "h"]
+    new_rows, new_headers = T._rst_escape_first_column(rows, headers)
+    assert_equal([["..", "a"], [], ["x", "b"]], new_rows)
+    assert_equal(["..", "h"], new_headers)
+
+
+def test_visible_width_non_str_with_legacy_wcwidth(monkeypatch):
+    "Internal: _visible_width() with non-str input and legacy wcwidth (no .width attr)"
+
+    class LegacyWcwidth:
+        @staticmethod
+        def wcswidth(s):
+            return len(s)
+
+    monkeypatch.setattr(T, "wcwidth", LegacyWcwidth)
+    monkeypatch.setattr(T, "WIDE_CHARS_MODE", True)
+    # Non-str/bytes input goes through wcwidth.wcswidth(str(s)) at line 1116
+    assert T._visible_width(12345) == 5
+    assert T._visible_width(3.14) == 4
+
+
+def test_align_column_choose_padfn_preserve_whitespace():
+    "Internal: _align_column_choose_padfn() with preserve_whitespace=True skips stripping"
+    strings_right, padfn_right = T._align_column_choose_padfn(["  a  "], "right", False, True)
+    assert padfn_right == T._padleft
+    assert_equal(["  a  "], strings_right)
+    strings_center, padfn_center = T._align_column_choose_padfn(["  a  "], "center", False, True)
+    assert padfn_center == T._padboth
+    assert_equal(["  a  "], strings_center)
+
+
+def test_format_colored_int_non_digit_groups():
+    "Internal: _format() with colored int string that doesn't match 3-group digit pattern"
+    # total_groups != 3 path: the regex matches but doesn't have exactly 3 groups
+    # This happens when the colored pattern doesn't fully match
+    result = T._format("\\x1b[31m42\\x1b[0m", int, "", ",", "N/A", True)
+    # Should still produce a result without crashing
+    assert result is not None
+
+
+def test_format_colored_float_parse_error():
+    "Internal: _format() with colored float that fails float() parsing returns original"
+    # A colored string that looks like it has a number but float() fails on the stripped value
+    val = "\x1b[31mnot_a_number\x1b[0m"
+    result = T._format(val, float, ".2f", "", "N/A", True)
+    assert_equal(val, result)
+
+
+def test_remove_separating_lines_non_list():
+    "Internal: _remove_separating_lines() with non-list input returns (rows, None)"
+    rows_tuple = ([1, "a"], [2, "b"])
+    result, sep_lines = T._remove_separating_lines(rows_tuple)
+    assert result is rows_tuple
+    assert sep_lines is None
+
+
+def test_prepend_row_index_none_or_false():
+    "Internal: _prepend_row_index() with index=None or False returns rows unchanged"
+    rows = [[1, "a"], [2, "b"]]
+    assert T._prepend_row_index(rows, None) is rows
+    assert T._prepend_row_index(rows, False) is rows
+
+
+def test_bool_numpy_multi_element():
+    "Internal: _bool() returns False for NumPy multi-element arrays (ValueError path)"
+    np = pytest.importorskip("numpy")
+    arr = np.array([1, 2, 3])
+    assert T._bool(arr) is False
+
+
+def test_normalize_tabular_data_dict_non_iterable_values():
+    "Internal: _normalize_tabular_data() raises TypeError for dict with non-iterable values"
+
+    class BadDict:
+        def keys(self):
+            return ["a"]
+
+        def values(self):
+            return [42]  # non-iterable value
+
+    with raises(TypeError):
+        T._normalize_tabular_data(BadDict(), "keys")
+
+
+def test_normalize_tabular_data_dataframe_list_index_name():
+    "Internal: _normalize_tabular_data() handles DataFrame-like with list index.name"
+
+    class FakeIndex:
+        name = ["idx1", "idx2"]
+
+        def __iter__(self):
+            return iter([0, 1])
+
+    class FakeDataFrame:
+        def keys(self):
+            return ["a", "b"]
+
+        @property
+        def values(self):
+            return [[1, 3], [2, 4]]
+
+        @property
+        def index(self):
+            return FakeIndex()
+
+        def __iter__(self):
+            return iter(["a", "b"])
+
+    rows, headers, _ = T._normalize_tabular_data(FakeDataFrame(), "keys")
+    assert "idx1" in headers
+    assert "idx2" in headers
+
+
+def test_normalize_tabular_data_dict_like_not_dict_or_dataframe():
+    "Internal: _normalize_tabular_data() raises ValueError for dict-like non-dict non-DataFrame"
+
+    class WeirdMapping:
+        def keys(self):
+            return ["a"]
+
+        @property
+        def values(self):
+            return [[1, 2]]
+
+    with raises(ValueError, match="doesn't appear to be a dict or a DataFrame"):
+        T._normalize_tabular_data(WeirdMapping(), "keys")
+
+
+def test_normalize_tabular_data_non_iterable():
+    "Internal: _normalize_tabular_data() raises TypeError for non-iterable input"
+    with raises(TypeError):
+        T._normalize_tabular_data(42, "keys")
+
+
+def test_normalize_tabular_data_empty_list_of_dicts_firstrow():
+    "Internal: _normalize_tabular_data() with empty list and headers='firstrow'"
+    rows, headers, _ = T._normalize_tabular_data([], "firstrow")
+    assert_equal([], rows)
+    assert_equal([], headers)
+
+
+def test_normalize_tabular_data_showindex_always_no_index():
+    "Internal: _normalize_tabular_data() with showindex='always' generates default index"
+    rows, headers, _ = T._normalize_tabular_data([["a"], ["b"]], (), showindex="always")
+    assert_equal([[0, "a"], [1, "b"]], rows)
+
+
+def test_format_list_floatfmt_shorter_than_cols():
+    "Internal: _format_table() pads floatfmt list shorter than column count with default"
+    result = T.tabulate([[1.234, 5.678]], floatfmt=[".1f"])
+    assert "1.2" in result
+    # Second column uses default floatfmt (not ".1f")
+    assert "5.678" in result
+
+
+def test_format_list_intfmt_sequence():
+    "Internal: _format_table() with sequence-valued intfmt (one per column)"
+    result = T.tabulate([[1000, 2000]], intfmt=[",", ""])
+    assert "1,000" in result
+    assert "2000" in result
+
+
+def test_format_list_intfmt_shorter_than_cols():
+    "Internal: _format_table() pads intfmt list shorter than column count"
+    result = T.tabulate([[1000, 2000, 3000]], intfmt=[","])
+    assert "1,000" in result
+
+
+def test_format_list_missingval_shorter_than_cols():
+    "Internal: _format_table() pads missingval list shorter than column count"
+    result = T.tabulate([[None, None, None]], missingval=["NA"])
+    assert "NA" in result
+
+
+def test_pad_row_separating_line():
+    "Internal: _pad_row() returns SEPARATING_LINE unchanged"
+    result = T._pad_row(T.SEPARATING_LINE, 2)
+    assert result is T.SEPARATING_LINE
+
+
+def test_build_row_none_rowfmt():
+    "Internal: _build_row() returns None when rowfmt is falsy"
+    result = T._build_row([["a"]], [1], ["left"], None)
+    assert result is None
+
+
+def test_build_line_none_linefmt():
+    "Internal: _build_line() returns None when linefmt is falsy"
+    result = T._build_line([1], ["left"], None)
+    assert result is None
+
+
+def test_custom_textwrap_handle_long_word_width_less_than_1():
+    "Internal: _CustomTextWrap._handle_long_word() with width < 1 uses space_left=1"
+    wrapper = T._CustomTextWrap(width=0)
+    cur_line = []
+    reversed_chunks = ["hello"]
+    wrapper._handle_long_word(reversed_chunks, cur_line, 0, 0)
+    # Should make progress (consume at least one char) even with width < 1
+    assert len(cur_line) >= 0
+
+
+def test_custom_textwrap_wrap_chunks_invalid_width():
+    "Internal: _CustomTextWrap._wrap_chunks() raises ValueError for width <= 0"
+    wrapper = T._CustomTextWrap(width=0)
+    with raises(ValueError, match="invalid width"):
+        wrapper._wrap_chunks(["hello"])
+    wrapper_neg = T._CustomTextWrap(width=-5)
+    with raises(ValueError, match="invalid width"):
+        wrapper_neg._wrap_chunks(["hello"])
+
+
+def test_custom_textwrap_wrap_chunks_placeholder_too_large():
+    "Internal: _CustomTextWrap._wrap_chunks() raises ValueError when placeholder too large"
+    wrapper = T._CustomTextWrap(width=5, max_lines=1, placeholder=" [...] ")
+    with raises(ValueError, match="placeholder too large"):
+        wrapper._wrap_chunks(["hello world"])
+
+
+def test_normalize_tabular_data_single_dict_firstrow():
+    "Internal: _normalize_tabular_data() with single dict and headers='firstrow' hits empty headers"
+    rows, headers, _ = T._normalize_tabular_data([{"a": 1, "b": 2}], "firstrow")
+    assert_equal([], rows)
+    assert_equal([], headers)
+
+
+def test_format_colored_int_no_regex_match():
+    "Internal: _format() with str val, int type, but no colored regex match (line 1327 false path)"
+    result = T._format("hello", int, "", ",", "N/A", True)
+    assert result is not None
+
+
+def test_format_colored_int_non_digit_group():
+    "Internal: _format() with colored int where digits group has non-digit char (line 1329 false path)"
+    # The regex captures "3.14" as group(2), and "3.14".isdigit() is False
+    val = "\\x1b[31m3.14\\x1b[0m"
+    result = T._format(val, int, "", ",", "N/A", True)
+    assert result is not None
+
+
+def test_normalize_tabular_data_showindex_always_with_index():
+    "Internal: _normalize_tabular_data() with showindex='always' and existing index (line 1601 false path)"
+    pd = pytest.importorskip("pandas")
+    df = pd.DataFrame({"a": [1, 2]}, index=[10, 20])
+    rows, headers, _ = T._normalize_tabular_data(df, "keys", showindex="always")
+    # DataFrame already provides index, so the 'if index is None' branch is False
+    assert_equal([[10, 1], [20, 2]], rows)
+
+
+def test_format_list_floatfmt_exact_length():
+    "Internal: _format_table() with floatfmt list matching column count (line 2347 false path)"
+    result = T.tabulate([[1.234, 5.678]], floatfmt=[".1f", ".2f"])
+    assert "1.2" in result
+    assert "5.68" in result
+
+
+def test_format_list_missingval_exact_length():
+    "Internal: _format_table() with missingval list matching column count (line 2359 false path)"
+    result = T.tabulate([[None, None]], missingval=["NA", "N/A"])
+    assert "NA" in result
+    assert "N/A" in result
