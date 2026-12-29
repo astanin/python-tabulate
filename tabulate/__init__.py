@@ -2894,7 +2894,12 @@ class _CustomTextWrap(textwrap.TextWrapper):
         return lines
 
 
-if __name__ == "__main__":  # pragma: no cover
-    from .cli import _main
+def _main():
+    """Backward-compatible alias for the CLI entry point (moved to tabulate.cli)."""
+    from .cli import _main as _cli_main
 
+    _cli_main()
+
+
+if __name__ == "__main__":  # pragma: no cover
     _main()

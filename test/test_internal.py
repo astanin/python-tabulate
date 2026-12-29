@@ -663,3 +663,17 @@ def test_format_list_missingval_exact_length():
     result = T.tabulate([[None, None]], missingval=["NA", "N/A"])
     assert "NA" in result
     assert "N/A" in result
+
+
+def test_main_backward_compatible_alias(monkeypatch):
+    "Internal: tabulate._main delegates to tabulate.cli._main (backward compatibility)"
+    called = []
+
+    def fake_cli_main():
+        called.append(True)
+
+    import tabulate.cli
+
+    monkeypatch.setattr(tabulate.cli, "_main", fake_cli_main)
+    T._main()
+    assert called == [True]
