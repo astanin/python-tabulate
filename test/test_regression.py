@@ -1,5 +1,7 @@
 """Regression tests."""
 
+import pytest
+
 from tabulate import DataRow, Line, TableFormat, tabulate
 
 from common import assert_equal, skip
@@ -776,3 +778,11 @@ def test_maxcolwidths_ansi_colored_number():
     "Regression: ANSI-colored number with maxcolwidths (issue #448)"
     result = tabulate([["\x1b[31m42\x1b[0m"]], maxcolwidths=10)
     assert "42" in result
+
+
+def test_pandas_na_with_maxcolwidths():
+    "Regression: pandas NA with maxcolwidths (issue #429)"
+    pd = pytest.importorskip("pandas")
+    df = pd.DataFrame({"id": ["a"], "x": [pd.NA]})
+    result = tabulate(df, maxcolwidths=10, tablefmt="grid")
+    assert "<NA>" in result
