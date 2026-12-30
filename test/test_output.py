@@ -283,6 +283,15 @@ def test_readme_example_with_sep():
     assert_equal(expected, result)
 
 
+@mark.parametrize("tablefmt", ["mixed_grid", "simple_outline"])
+def test_separating_line_spans_table_width(tablefmt):
+    "Regression: separating lines span the table width (issue #230)"
+    rows = [["a", "1"], ["longer", "2"], SEPARATING_LINE, ["b", "3"]]
+    result = tabulate(rows, headers=["h1", "h2"], tablefmt=tablefmt)
+    lines = result.splitlines()
+    assert len({len(line) for line in lines}) == 1
+
+
 def test_simple_multiline_2():
     "Output: simple with multiline cells"
     expected = "\n".join(
@@ -2924,6 +2933,49 @@ def test_floatfmt_thousands():
     assert_equal(expected, result)
 
 
+def test_decimal_alignment_with_padded_thousands_separators():
+    "Regression: padded thousands-separated floats align at the decimal (issue #248)"
+    result = tabulate(
+        [[34454634.345], [3.0]],
+        headers=["doesnt work"],
+        floatfmt="17,.4f",
+        tablefmt="simple",
+    )
+    expected = "\n".join(
+        [
+            "      doesnt work",
+            "-----------------",
+            "  34,454,634.3450",
+            "           3.0000",
+        ]
+    )
+    assert_equal(expected, result)
+
+
+def test_padded_number_alignment_does_not_change_type_detection():
+    "Regression: decimal alignment does not reclassify blank or padded cells (issue #248)"
+    from tabulate import _isnumber_with_thousands_separator, _type
+
+    assert not _isnumber_with_thousands_separator("   ")
+    assert _type("  ") is str
+
+    blank = tabulate([[1.123456789], ["  "]])
+    assert "1.123456789" in blank
+    assert "1.12346" not in blank
+
+    integers = tabulate([[1000], ["  "], [12]], intfmt=",")
+    assert "1000" in integers
+    assert "1,000" not in integers
+
+    padded = tabulate([[" 1,234.5"], [" 12.25"]])
+    assert "1,234.5" in padded
+    assert "12.25" in padded
+
+    formatted = tabulate([[" 1,234.5"], [" 2.25"]], floatfmt=".1f")
+    assert "1,234.5" in formatted
+    assert "2.25" in formatted
+
+
 def test_floatfmt_multi():
     "Output: floating point format different for each column"
     result = tabulate([[0.12345, 0.12345, 0.12345]], floatfmt=(".1f", ".3f"), tablefmt="plain")
@@ -3350,6 +3402,15 @@ def test_preserve_whitespace():
     expected = "\n".join(["h1    h2    h3", "----  ----  ----", "foo   bar   foo"])
     result = tabulate(test_table, table_headers, preserve_whitespace=False)
     assert_equal(expected, result)
+
+
+def test_preserve_whitespace_keeps_table_borders_aligned():
+    "Regression: preserve_whitespace keeps leading spaces and aligned borders (issue #294)"
+    result = tabulate([["    foo"], ["bar"]], preserve_whitespace=True, tablefmt="rounded_outline")
+    lines = result.splitlines()
+    assert len({len(line) for line in lines}) == 1
+    assert "    foo" in result
+    assert "bar     " in result
 
 
 def test_break_long_words():
