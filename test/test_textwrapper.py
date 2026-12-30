@@ -230,6 +230,110 @@ def test_wrap_color_line_multiple_escapes():
         assert_equal(clean_data, _strip_ansi("".join(result)))
 
 
+def test_osc8_sequences_are_independent():
+    "Regression: OSC 8 parsing allows colored text and adjacent links (issue #273)"
+    opening = "\x1b]8;;https://example.com\x1b\\"
+    closing = "\x1b]8;;\x1b\\"
+    colored = opening + "This is \x1b[31mred\x1b[0m link" + closing
+    assert_equal("This is red link", _strip_ansi(colored))
+    assert_equal(b"This is red link", _strip_ansi(colored.encode()))
+
+    first = "\x1b]8;;https://one.example\x1b\\"
+    second = "\x1b]8;;https://two.example\x1b\\"
+    adjacent = first + "one" + second + "two" + closing
+    assert_equal("onetwo", _strip_ansi(adjacent))
+
+
+def test_wrap_osc8_link_text():
+    "Regression: wrapping preserves OSC 8 links and visible width (issue #245)"
+    opening = "\x1b]8;;https://example.com\x1b\\"
+    closing = "\x1b]8;;\x1b\\"
+    result = CTW(width=10).wrap(opening + "This is a link with a long label" + closing)
+    expected = [
+        opening + "This is a" + closing,
+        opening + "link with" + closing,
+        opening + "a long" + closing,
+        opening + "label" + closing,
+    ]
+    assert_equal(expected, result)
+
+    short = CTW(width=20).wrap(opening + "This is a link" + closing)
+    assert_equal([opening + "This is a link" + closing], short)
+
+    long_word = CTW(width=5).wrap(opening + "abcdefgh" + closing)
+    assert_equal([opening + "abcde" + closing, opening + "fgh" + closing], long_word)
+
+
+def test_wrap_osc8_hyphenated_url():
+    "Regression: wrapping does not split an OSC 8 URL at hyphens (issue #245)"
+    opening = "\x1b]8;;https://my-site.example.com/some-long-path\x1b\\"
+    closing = "\x1b]8;;\x1b\\"
+    lines = CTW(width=10).wrap(opening + "This is a link" + closing)
+    assert_equal(["This is a", "link"], [_strip_ansi(line) for line in lines])
+    for line in lines:
+        assert opening in line
+        assert closing in line
+        assert CTW._len(line) <= 10
+
+
+def test_wrap_osc0_does_not_block_wrapping():
+    "Regression: OSC 0 does not prevent normal word wrapping"
+    value = "\x1b]0;title\x07one two three four five six"
+    expected = ["\x1b]0;title\x07one two three", "four five", "six"]
+    assert_equal(expected, CTW(width=10).wrap(value))
+
+
+def test_wrap_unterminated_osc8_does_not_block_wrapping():
+    "Regression: an unterminated OSC 8 does not prevent normal wrapping"
+    value = "\x1b]8;;unterminated one two three four five six"
+    expected = ["\x1b]8;;unterminated one two", "three four", "five six"]
+    assert_equal(expected, CTW(width=10).wrap(value))
+
+
+def test_wrap_unterminated_osc8_many_words_completes():
+    "Regression: an unterminated OSC 8 does not cause quadratic wrapping"
+    import os
+    import subprocess
+    import sys
+
+    payload = "\x1b]8;;unterminated " + "word " * 20000
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = (
+        "import sys; from tabulate import _CustomTextWrap; "
+        "_CustomTextWrap(width=10).wrap(sys.stdin.read()); print('OK')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        input=payload,
+        capture_output=True,
+        text=True,
+        timeout=5,
+        cwd=repo_root,
+    )
+    assert result.returncode == 0, f"subprocess failed: {result.stderr}"
+    assert "OK" in result.stdout
+
+
+def test_osc8_close_matches_opening_terminator():
+    "Regression: synthetic OSC 8 closings use the opening terminator"
+    from tabulate import _osc8_close_for
+
+    assert_equal("\x1b]8;;\x07", _osc8_close_for("\x1b]8;;https://example.com\x07"))
+    assert_equal("\x1b]8;;\x1b\\", _osc8_close_for("\x1b]8;;https://example.com\x1b\\"))
+
+
+def test_wrap_colored_osc8_link_text():
+    "Regression: wrapping preserves colors inside OSC 8 link text (issues #273, #245)"
+    opening = "\x1b]8;;https://example.com\x1b\\"
+    closing = "\x1b]8;;\x1b\\"
+    result = CTW(width=10).wrap(opening + "This is \x1b[31mred\x1b[0m link" + closing)
+    expected = [
+        opening + "This is" + closing,
+        opening + "\x1b[31mred\x1b[0m link" + closing,
+    ]
+    assert_equal(expected, result)
+
+
 def test_wrap_datetime():
     """TextWrapper: Show that datetimes can be wrapped without crashing"""
     data = [
