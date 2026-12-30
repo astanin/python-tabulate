@@ -1,9 +1,15 @@
 # AGENTS.md
 
-**Authorization boundary:** Automated or agent-operated PRs are only permitted
-when run by a repository maintainer. External or unsolicited agent PRs are
-closed without review. Non-maintainer contributions must be personally authored
-and submitted by a human who understands the change.
+**Authorization boundary:**
+
+- If a maintainer launched you, you may create and merge PRs.
+- If another person launched you, do not open a PR on your own. Help that
+  person prepare the change. That person must review it, submit it, and be
+  responsible for it.
+- Set the commit author to the person who launched you. Do not use the name or
+  email address of an agent. You may add the agent in a `Co-authored-by`
+  trailer.
+- See rule 5 in `CONTRIBUTING.md` for the full policy.
 
 Guidance for AI coding agents working on this repository.
 
