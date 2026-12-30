@@ -19,11 +19,22 @@ Thanks for considering a contribution! Please read these guidelines first.
    expectation was a bug and a maintainer approves. Changing or deleting
    existing tests to force acceptance of a breaking change is grounds for
    immediate rejection.
-5. **Human-authored contributions only.** Non-maintainer PRs must be authored
-   by a person who understands and can defend the change. Submissions generated
-   by AI agents, bots, or automated tools, including high-volume automated
-   submissions created to inflate contribution metrics, will be closed without
-   review. Maintainers may use AI tools at their discretion.
+5. **A person must be the author.** We accept contributions made with the help
+   of AI. We do not accept automated contributions.
+   - The author of the commits and the PR must be a person. That person must
+     understand the change, answer review comments, and be responsible for the
+     change. An account handle is sufficient. A real name is not necessary.
+   - We use the commit author field to update the list of contributors. We
+     cannot credit an AI agent there. You may name the agent in a
+     `Co-authored-by` trailer or in the PR description.
+   - We may reject a contribution that has an AI agent or a bot as an author.
+     We reject it if it also has no linked issue or breaks another rule in this
+     document. We may do this automatically.
+   - An automated contribution is one that an agent or a bot submits without a
+     responsible person. The work to process these contributions is more than
+     their average value. An issue with a minimal reproduction case is more
+     useful.
+   - Agents that a maintainer launched may create and merge PRs.
 6. **Maintain backward compatibility.** Inputs that an older version
    accepted must still work in the new version. Do not raise new exceptions
    and do not silently ignore previously valid inputs. The same input must
@@ -76,5 +87,4 @@ with the minimum version. `ruff` is pinned with `target-version = "py311"`.
 - [ ] Backward compatibility maintained, or breaking change documented and
       approved by a maintainer
 - [ ] I have the right to submit this code under the MIT license
-- [ ] This is a human-authored contribution (not an unsolicited AI, agent, or
-      bot submission)
+- [ ] The commit author is a person who is responsible for this change (help from AI is permitted)

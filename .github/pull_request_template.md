@@ -9,7 +9,7 @@
 - [ ] Backward compatibility maintained, or breaking change documented and approved
 - [ ] No existing tests modified to accommodate breaking changes
 - [ ] Single concern only; no unrelated code or formatting changes
-- [ ] Human-authored contribution (not an unsolicited AI, agent, or bot submission)
+- [ ] The commit author is a person who is responsible for this change (help from AI is permitted)
 - [ ] I have the right to submit this code under the MIT license
 
 Closes #
