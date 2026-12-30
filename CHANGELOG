@@ -10,6 +10,13 @@
   in the separator row (e.g. `|:---|---:|`) instead of plain dashes, and
   both `github` and `pipe` now backslash-escape literal `|` characters
   in cell values. Callers that pre-escaped pipes may see double-escaping.
+  `mediawiki` and `textile` now write a literal `|` in cells and headers as `&#124;` (#499, #501).
+  `moinmoin` does this only for runs of two or more pipes (#501).
+  `mediawiki` headers also write runs of two or more `!` as `&#33;` (#499).
+  MediaWiki links escape runs of two or more pipes, and header links also escape runs of two or more bangs.
+  Single pipes in links, images, templates and Textile code spans are preserved.
+  MediaWiki cell attributes in data, such as `style="color:red"| text`, no longer work because the pipe is escaped.
+  Use the MediaWiki magic word `{{!}}` in place of the pipe.
   HTML (`html`, `unsafehtml`) and `moinmoin` formats now always emit
   `style="text-align: left;"` on left-aligned cells (previously omitted).
   The CLI console script entry point moved from `tabulate:_main` to
