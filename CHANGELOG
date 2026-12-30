@@ -39,8 +39,10 @@
   Fix OSC 8 hyperlink regex causing exponential backtracking (ReDoS,
   #554). Fix _strip_ansi() TypeError on bytes input (#555). Fix
   TypeError with iterator rows and headers="keys" (#515). Accept
-  tuples and generators for rowalign/maxcolwidths (#434). Honor
-  disable_numparse with maxcolwidths (#428, #448). Fix pandas NA
+  tuples and generators for rowalign/maxcolwidths (#434). Fix
+  maxcolwidths cell casting to honor disable_numparse and avoid
+  crashes on thousands-separated and ANSI-colored numbers, and
+  corrupting strings like "False" (#428, #448). Fix pandas NA
   ambiguous truth value with maxcolwidths (#429). Fix grid formats
   silently dropping rows with multiple SEPARATING_LINEs (#508). Fix
   short headers silently dropping trailing columns (#494). Fix
