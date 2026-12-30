@@ -322,6 +322,20 @@ def test_osc8_close_matches_opening_terminator():
     assert_equal("\x1b]8;;\x1b\\", _osc8_close_for("\x1b]8;;https://example.com\x1b\\"))
 
 
+def test_wrap_bel_osc8_link_end_to_end():
+    "Regression: every wrapped BEL link line reopens and closes with BEL (issues #460, #245)"
+    opening = "\x1b]8;;https://example.com\x07"
+    closing = "\x1b]8;;\x07"
+    lines = CTW(width=10).wrap(opening + "This is a link with a long label" + closing)
+    assert_equal(
+        ["This is a", "link with", "a long", "label"],
+        [_strip_ansi(line) for line in lines],
+    )
+    for line in lines:
+        assert line.startswith(opening)
+        assert line.endswith(closing)
+
+
 def test_wrap_colored_osc8_link_text():
     "Regression: wrapping preserves colors inside OSC 8 link text (issues #273, #245)"
     opening = "\x1b]8;;https://example.com\x1b\\"
@@ -448,6 +462,18 @@ def test_wrap_wide_char_no_column_overflow():
                 f"Line {line!r} has display width {display_width} "
                 f"which exceeds requested column width {width}"
             )
+
+
+def test_wrap_wide_char_respects_remaining_width():
+    "TextWrapper: a wide char moves to the next line when only part of it fits (issue #478)."
+    try:
+        import wcwidth
+    except ImportError:
+        skip("test_wrap_wide_char_respects_remaining_width is skipped")
+
+    result = CTW(width=3).wrap("a 글글")
+    assert_equal(["a ", "글", "글"], result)
+    assert all(wcwidth.wcswidth(line) <= 3 for line in result)
 
 
 def test_wrap_max_lines_placeholder_on_current_line():

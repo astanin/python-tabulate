@@ -754,8 +754,8 @@ multiline_formats = {
 #       - tsv: TBD
 #       - textile: Replace \n with <br/> (must be well-formed XML)
 
-_multiline_codes = re.compile(r"\r|\n|\r\n")
-_multiline_codes_bytes = re.compile(b"\r|\n|\r\n")
+_multiline_codes = re.compile(r"\r\n|\r|\n")
+_multiline_codes_bytes = re.compile(b"\r\n|\r|\n")
 
 # Handle ANSI escape sequences for both control sequence introducer (CSI) and
 # operating system command (OSC). Both of these begin with 0x1b (or octal 033),
@@ -779,11 +779,11 @@ _multiline_codes_bytes = re.compile(b"\r|\n|\r\n")
 # OSC: ESC followed by the ']' character (0x5d)
 # params: 0..n optional key value pairs separated by ':' (e.g. foo=bar:baz=qux:abc=123)
 # URI: the actual URI with protocol scheme (e.g. https://, file://, ftp://)
-# ST: ESC followed by the '\' character (0x5c)
+# ST: ESC followed by the '\' character (0x5c), or BEL (0x07)
 _esc = r"\x1b"
 _csi = rf"{_esc}\["
 _osc = rf"{_esc}\]"
-_st = rf"{_esc}\\"
+_st = rf"(?:{_esc}\\|\x07)"
 
 _ansi_escape_pat = rf"""
     (
@@ -1415,12 +1415,12 @@ def _prepend_row_index(rows, index):
     """Add a left-most index column."""
     if index is None or index is False:
         return rows
-    if isinstance(index, Sized) and len(index) != len(rows):
+    sans_rows, separating_lines = _remove_separating_lines(rows)
+    if isinstance(index, Sized) and len(index) not in (len(sans_rows), len(rows)):
         raise ValueError(
             "index must be as long as the number of data rows: "
-            f"len(index)={len(index)} len(rows)={len(rows)}"
+            f"len(index)={len(index)} len(rows)={len(sans_rows)}"
         )
-    sans_rows, separating_lines = _remove_separating_lines(rows)
     new_rows = []
     index_iter = iter(index)
     for row in sans_rows:
@@ -1506,6 +1506,7 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
             # for DataFrames add an index per default
             index = list(tabular_data.index)
             rows = [list(row) for row in vals]
+            index = [value for value, row in zip(index, rows) if not _is_separating_line(row)]
         else:
             raise ValueError("tabular data doesn't appear to be a dict or a DataFrame")
 
@@ -1620,7 +1621,7 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
         rows = _prepend_row_index(rows, showindex)
     elif showindex == "always" or (_bool(showindex) and not showindex_is_a_str):
         if index is None:
-            index = list(range(len(rows)))
+            index = list(range(sum(not _is_separating_line(row) for row in rows)))
         rows = _prepend_row_index(rows, index)
     elif showindex == "never" or (not _bool(showindex) and not showindex_is_a_str):
         pass
@@ -1671,11 +1672,7 @@ def _wrap_text_to_colwidths(
                 # _type(...)(cell) as a constructor — _type returns a column
                 # category, not a safe value caster (issues #428, #448).
                 casted_cell = missingval if cell is None else _to_str(cell)
-                wrapped = [
-                    "\n".join(wrapper.wrap(line))
-                    for line in casted_cell.splitlines()
-                    if line.strip() != ""
-                ]
+                wrapped = ["\n".join(wrapper.wrap(line)) for line in casted_cell.splitlines()]
                 new_row.append("\n".join(wrapped))
             else:
                 new_row.append(cell)
@@ -2448,7 +2445,7 @@ def tabulate(
         if headersglobalalign is not None:  # if global alignment provided
             aligns_headers = [headersglobalalign] * len(t_cols)
         else:  # default
-            aligns_headers = aligns or [stralign] * len(headers)
+            aligns_headers = aligns.copy() or [stralign] * len(headers)
         # then specific header alignments
         if headersalign is not None:
             assert isinstance(headersalign, Iterable)
@@ -2811,10 +2808,10 @@ class _CustomTextWrap(textwrap.TextWrapper):
             stripped_chunk = _strip_ansi(chunk)
             while i <= len(stripped_chunk) and self._len(stripped_chunk[:i]) <= space_left:
                 i = i + 1
-            # Always consume at least one character so _wrap_chunks makes
-            # progress even when the first character is wider than space_left
-            # (e.g. a 2-column CJK char in a 1-column-wide slot).
-            i = max(i, 2)
+            # Consume one character on an empty line if its width exceeds space_left.
+            # This keeps _wrap_chunks making progress.
+            if i == 1 and not cur_line and stripped_chunk:
+                i = 2
             # Consider escape codes when breaking words up
             total_escape_len = 0
             last_group = 0
