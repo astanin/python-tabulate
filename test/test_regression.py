@@ -602,6 +602,37 @@ def test_github_escape_pipe_character():
     assert_equal(expected, result)
 
 
+def test_jira_escape_pipe_character():
+    "Regression: jira format escapes literal pipes while preserving links and code (issue #588)"
+    result = tabulate(
+        [["x | y", "[Example|https://example.com]", "{{a | b}}"]],
+        headers=("col|1", "link", "code"),
+        tablefmt="jira",
+    )
+    expected = "\n".join(
+        [
+            "|| col\\|1   || link                          || code      ||",
+            "| x \\| y   | [Example|https://example.com] | {{a | b}} |",
+        ]
+    )
+    assert_equal(expected, result)
+
+
+def test_asciidoc_escape_pipe_character():
+    "Regression: asciidoc format escapes literal pipes in headers and cells (issue #588)"
+    result = tabulate([["x | y"]], headers=("col|1",), tablefmt="asciidoc")
+    expected = "\n".join(
+        [
+            '[cols="<10",options="header"]',
+            "|====",
+            "| col\\|1",
+            "| x \\| y",
+            "|====",
+        ]
+    )
+    assert_equal(expected, result)
+
+
 def test_crlf_header_matches_lf_header():
     "Regression: CRLF is one line break in multiline headers (issue #488)"
     expected = tabulate([[1]], headers=["A\nB"], tablefmt="grid")

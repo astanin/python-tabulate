@@ -343,6 +343,7 @@ GITHUB_ESCAPE_RULES = {r"|": r"\|"}
 _WIKI_BRACKETS = re.compile(r"\[\[|\]\]|\{\{|\}\}")
 _WIKI_OPENERS = {"]]": "[[", "}}": "{{"}
 _TEXTILE_CODE_SPANS = re.compile(r"((?<!\w)@[^@]*@)")
+_JIRA_SPANS = re.compile(r"(\[[^\]\n]*\]|\{\{[^\}\n]*\}\})")
 _MOIN_PIPE_SEPARATORS = re.compile(r"\|(?=\|)|(?<=\|)\|")
 _MEDIAWIKI_BANG_SEPARATORS = re.compile(r"!(?=!)|(?<=!)!")
 
@@ -423,6 +424,14 @@ def _escape_mediawiki_header(text):
 
 def _escape_textile(text):
     return _escape_outside_spans(text, _TEXTILE_CODE_SPANS, _escape_html_pipes)
+
+
+def _escape_jira_pipes(text):
+    return text.replace("|", r"\|")
+
+
+def _escape_jira(text):
+    return _escape_outside_spans(text, _JIRA_SPANS, _escape_jira_pipes)
 
 
 def _rst_escape_first_column(rows, headers):
@@ -640,8 +649,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=None,
-        headerrow=DataRow("||", "||", "||"),
-        datarow=DataRow("|", "|", "|"),
+        headerrow=DataRow("||", "||", "||", _escape_jira),
+        datarow=DataRow("|", "|", "|", _escape_jira),
         padding=1,
         with_header_hide=None,
     ),
@@ -799,8 +808,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=Line("|====", "", "", ""),
-        headerrow=partial(_asciidoc_row, True),
-        datarow=partial(_asciidoc_row, False),
+        headerrow=_with_escape_map(partial(_asciidoc_row, True), GITHUB_ESCAPE_RULES),
+        datarow=_with_escape_map(partial(_asciidoc_row, False), GITHUB_ESCAPE_RULES),
         padding=1,
         with_header_hide=["lineabove"],
     ),
