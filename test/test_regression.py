@@ -816,6 +816,18 @@ def test_strip_ansi_bytes():
     assert_equal(b"hello", _strip_ansi(b"hello"))
 
 
+def test_strip_ansi_bare_esc_sequences():
+    "Regression: _strip_ansi() handles bare ESC sequences like charset selection (issue #269)"
+    from tabulate import _strip_ansi, _visible_width
+
+    # blessed module produces sequences like \x1b(B (charset selection)
+    assert_equal("testing", _strip_ansi("\x1b[32mtesting\x1b(B\x1b[m"))
+    assert_equal(7, _visible_width("\x1b[32mtesting\x1b(B\x1b[m"))
+    assert_equal("", _strip_ansi("\x1b(B"))
+    assert_equal("", _strip_ansi("\x1b)0"))
+    assert_equal("hello", _strip_ansi("\x1b(0hello\x1b(B"))
+
+
 def test_iterator_rows_with_headers_keys():
     "Regression: iterator rows with headers='keys' (issue #515)"
     result = tabulate([iter([1, 2])], headers="keys", tablefmt="plain")

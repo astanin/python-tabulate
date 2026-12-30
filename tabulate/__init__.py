@@ -932,6 +932,11 @@ _ansi_escape_pat = rf"""
         ;               # delimiter
         ([^{_esc}\x07]*)   # URI: anything but ESC or BEL (submatch 3)
         {_st}           # ST
+    |
+        # bare ESC sequences (e.g. charset selection like ESC ( B)
+        {_esc}         # ESC
+        [\x20-\x2f]+   # intermediate bytes (at least one, to avoid matching CSI/OSC openers)
+        [\x30-\x7e]    # final byte
     )
 """
 _ansi_codes = re.compile(_ansi_escape_pat, re.VERBOSE)
