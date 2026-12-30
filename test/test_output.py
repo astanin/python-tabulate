@@ -2446,6 +2446,36 @@ def test_jira_headerless():
     assert_equal(expected, result)
 
 
+def test_jira_escapes_literal_pipes():
+    "Output: jira escapes literal pipes in cells and headers (issue #588)"
+    expected = "|| h " + chr(92) + "| 1   ||" + chr(10) + "| x " + chr(92) + "| y   |"
+    result = tabulate([["x | y"]], headers=["h | 1"], tablefmt="jira")
+    assert_equal(expected, result)
+
+
+def test_jira_preserves_pipes_in_links():
+    "Output: jira does not escape pipes inside [...] link spans (issue #588)"
+    expected = "| see [http://example.com|link] and x " + chr(92) + "| y |"
+    result = tabulate([["see [http://example.com|link] and x | y"]], tablefmt="jira")
+    assert_equal(expected, result)
+
+
+def test_asciidoc_escapes_literal_pipes():
+    "Output: asciidoc escapes literal pipes in cells and headers (issue #588)"
+    bs = chr(92)
+    expected = "\n".join(
+        [
+            '[cols="<10",options="header"]',
+            "|====",
+            "| h " + bs + "| 1",
+            "| x " + bs + "| y",
+            "|====",
+        ]
+    )
+    result = tabulate([["x | y"]], headers=["h | 1"], tablefmt="asciidoc")
+    assert_equal(expected, result)
+
+
 def test_rst():
     "Output: rst with headers"
     expected = "\n".join(
