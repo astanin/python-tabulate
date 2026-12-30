@@ -264,6 +264,32 @@ def test_wrap_osc8_link_text():
     assert_equal([opening + "abcde" + closing, opening + "fgh" + closing], long_word)
 
 
+def test_wrap_osc8_hyphenated_url():
+    "Regression: wrapping does not split an OSC 8 URL at hyphens (issue #245)"
+    opening = "\x1b]8;;https://my-site.example.com/some-long-path\x1b\\"
+    closing = "\x1b]8;;\x1b\\"
+    lines = CTW(width=10).wrap(opening + "This is a link" + closing)
+    assert_equal(["This is a", "link"], [_strip_ansi(line) for line in lines])
+    for line in lines:
+        assert opening in line
+        assert closing in line
+        assert CTW._len(line) <= 10
+
+
+def test_wrap_incomplete_osc8_sequence():
+    "Regression: an incomplete OSC 8 sequence remains unchanged"
+    value = "\x1b]8;;unterminated"
+    assert_equal([value], CTW(width=5).wrap(value))
+
+
+def test_osc8_close_matches_opening_terminator():
+    "Regression: synthetic OSC 8 closings use the opening terminator"
+    from tabulate import _osc8_close_for
+
+    assert_equal("\x1b]8;;\x07", _osc8_close_for("\x1b]8;;https://example.com\x07"))
+    assert_equal("\x1b]8;;\x1b\\", _osc8_close_for("\x1b]8;;https://example.com\x1b\\"))
+
+
 def test_wrap_colored_osc8_link_text():
     "Regression: wrapping preserves colors inside OSC 8 link text (issues #273, #245)"
     opening = "\x1b]8;;https://example.com\x1b\\"

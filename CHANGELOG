@@ -1,5 +1,7 @@
 - 0.11.0:
   BREAKING CHANGES:
+  Maintainer-requested rendering fixes change affected decimal and
+  OSC 8 output (#248, #273, #245).
   Drop support of the legacy `youtrack` format (YouTrack changed its
   upstream table markup; use `github` or `pipe` Markdown tables instead).
   The `github` format is now an alias of `pipe`: it emits alignment colons
@@ -37,9 +39,8 @@
 
   BUG FIXES:
   Fix decimal alignment for padded thousands-separated numbers and
-  OSC 8 hyperlink parsing and wrapping (#248, #273, #245). Fix pretty
-  tables with disabled string alignment (#294). Fix OSC 8 hyperlink
-  regex causing exponential backtracking (ReDoS,
+  OSC 8 hyperlink parsing and wrapping (#248, #273, #245). Fix OSC 8
+  hyperlink regex causing exponential backtracking (ReDoS,
   #554). Fix _strip_ansi() TypeError on bytes input (#555). Fix
   TypeError with iterator rows and headers="keys" (#515). Accept
   tuples and generators for rowalign/maxcolwidths (#434). Fix

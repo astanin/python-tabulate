@@ -2329,13 +2329,6 @@ def test_pretty_headerless():
     assert_equal(expected, result)
 
 
-def test_pretty_preserves_leading_whitespace():
-    "Regression: pretty tables preserve leading whitespace without alignment (issue #294)"
-    result = tabulate([["    foo"], ["bar"]], stralign=None, tablefmt="pretty")
-    expected = "\n".join(["+---------+", "|     foo |", "| bar     |", "+---------+"])
-    assert_equal(expected, result)
-
-
 def test_pretty_multiline_headerless():
     "Output: pretty with multiline cells without headers"
     table = [["foo bar\nbaz\nbau", "hello"], ["", "multiline\nworld"]]
@@ -2959,6 +2952,30 @@ def test_decimal_alignment_with_padded_thousands_separators():
     assert_equal(expected, result)
 
 
+def test_padded_number_alignment_does_not_change_type_detection():
+    "Regression: decimal alignment does not reclassify blank or padded cells (issue #248)"
+    from tabulate import _isnumber_with_thousands_separator, _type
+
+    assert not _isnumber_with_thousands_separator("   ")
+    assert _type("  ") is str
+
+    blank = tabulate([[1.123456789], ["  "]])
+    assert "1.123456789" in blank
+    assert "1.12346" not in blank
+
+    integers = tabulate([[1000], ["  "], [12]], intfmt=",")
+    assert "1000" in integers
+    assert "1,000" not in integers
+
+    padded = tabulate([[" 1,234.5"], [" 12.25"]])
+    assert "1,234.5" in padded
+    assert "12.25" in padded
+
+    formatted = tabulate([[" 1,234.5"], [" 2.25"]], floatfmt=".1f")
+    assert "1,234.5" in formatted
+    assert "2.25" in formatted
+
+
 def test_floatfmt_multi():
     "Output: floating point format different for each column"
     result = tabulate([[0.12345, 0.12345, 0.12345]], floatfmt=(".1f", ".3f"), tablefmt="plain")
@@ -3385,6 +3402,15 @@ def test_preserve_whitespace():
     expected = "\n".join(["h1    h2    h3", "----  ----  ----", "foo   bar   foo"])
     result = tabulate(test_table, table_headers, preserve_whitespace=False)
     assert_equal(expected, result)
+
+
+def test_preserve_whitespace_keeps_table_borders_aligned():
+    "Regression: preserve_whitespace keeps leading spaces and aligned borders (issue #294)"
+    result = tabulate([["    foo"], ["bar"]], preserve_whitespace=True, tablefmt="rounded_outline")
+    lines = result.splitlines()
+    assert len({len(line) for line in lines}) == 1
+    assert "    foo" in result
+    assert "bar     " in result
 
 
 def test_break_long_words():

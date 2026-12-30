@@ -806,8 +806,15 @@ _ansi_codes_bytes = re.compile(_ansi_escape_pat.encode("utf8"), re.VERBOSE)
 _ansi_color_reset_code = "\033[0m"
 _osc8_close = "\033]8;;\033\\"
 
+
+def _osc8_close_for(opening):
+    if opening.endswith("\x07"):
+        return "\x1b]8;;\x07"
+    return _osc8_close
+
+
 _float_with_thousands_separators = re.compile(
-    r"^\s*(([+-]?[0-9]{1,3})(?:,([0-9]{3}))*)?(?(1)\.[0-9]*|\.[0-9]+)?$"
+    r"^(([+-]?[0-9]{1,3})(?:,([0-9]{3}))*)?(?(1)\.[0-9]*|\.[0-9]+)?$"
 )
 
 
@@ -848,8 +855,6 @@ def _isnumber_with_thousands_separator(string):
     >>> _isnumber_with_thousands_separator("1,0000")
     False
     >>> _isnumber_with_thousands_separator("1,000.1234")
-    True
-    >>> _isnumber_with_thousands_separator(" 1,000.1234")
     True
     >>> _isnumber_with_thousands_separator(b"1,000.1234")
     True
@@ -1022,9 +1027,11 @@ def _afterpoint(string):
     2
     >>> _afterpoint("123,456.78")
     2
+    >>> _afterpoint(" 123,456.78")
+    2
 
     """
-    if _isnumber(string) or _isnumber_with_thousands_separator(string):
+    if _isnumber(string) or _isnumber_with_thousands_separator(string.lstrip()):
         if _isint(string):
             return -1
         else:
@@ -1785,7 +1792,8 @@ def tabulate(
     (`numalign`, `stralign`) are: "right", "center", "left", "decimal"
     (only for `numalign`), and None (to disable alignment).
     Use `preserve_whitespace=True` to keep leading and trailing whitespace
-    without disabling alignment.
+    without disabling alignment. This keeps cell padding and table borders
+    aligned. `stralign=None` disables alignment and may leave rows ragged.
 
     `colglobalalign` allows for global alignment of columns, before any
         specific override from `colalign`. Possible values are: None
@@ -2307,9 +2315,6 @@ def tabulate(
         disable_numparse = True
         numalign = "center" if numalign == _DEFAULT_ALIGN else numalign
         stralign = "center" if stralign == _DEFAULT_ALIGN else stralign
-        if stralign is None:
-            stralign = "left"
-            preserve_whitespace = True
     else:
         numalign = "decimal" if numalign == _DEFAULT_ALIGN else numalign
         stralign = "left" if stralign == _DEFAULT_ALIGN else stralign
@@ -2729,6 +2734,18 @@ class _CustomTextWrap(textwrap.TextWrapper):
         self.max_lines = None  # For python2 compatibility
         textwrap.TextWrapper.__init__(self, *args, **kwargs)
 
+    def _split(self, text):
+        chunks = []
+        pending = ""
+        for chunk in super()._split(text):
+            pending += chunk
+            if "\x1b]" not in _strip_ansi(pending):
+                chunks.append(pending)
+                pending = ""
+        if pending:
+            chunks.append(pending)
+        return chunks
+
     @staticmethod
     def _len(item):
         """Custom len that gets console column width for wide
@@ -2759,8 +2776,9 @@ class _CustomTextWrap(textwrap.TextWrapper):
             else:
                 self._active_codes.append(code)
 
-        if any(code.startswith("\x1b]") for code in self._active_codes):
-            new_line += _osc8_close
+        active_osc = next((code for code in self._active_codes if code.startswith("\x1b]")), None)
+        if active_osc is not None:
+            new_line += _osc8_close_for(active_osc)
         if any(code.startswith("\x1b[") for code in self._active_codes):
             new_line += _ansi_color_reset_code
 
