@@ -2246,6 +2246,13 @@ def tabulate(
     if tabular_data is None:
         tabular_data = []
 
+    if not isinstance(tablefmt, TableFormat) and tablefmt not in _table_formats:
+        raise ValueError(
+            "Unknown table format: {!r}. Supported formats are: {}".format(
+                tablefmt, ", ".join(tabulate_formats)
+            )
+        )
+
     list_of_lists, headers, headers_pad = _normalize_tabular_data(
         tabular_data, headers, showindex=showindex
     )
