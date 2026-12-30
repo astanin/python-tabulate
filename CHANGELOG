@@ -44,8 +44,10 @@
   crashes on thousands-separated and ANSI-colored numbers, and
   corrupting strings like "False" (#428, #448). Fix pandas NA
   ambiguous truth value with maxcolwidths (#429). Fix grid formats
-  silently dropping rows with multiple SEPARATING_LINEs (#508). Fix
-  short headers silently dropping trailing columns (#494). Fix
+  silently dropping rows with multiple SEPARATING_LINEs (#508). Escape
+  literal pipes in mediawiki, moinmoin, and textile cells and headers,
+  and header bangs in mediawiki (#499, #501). Fix short headers
+  silently dropping trailing columns (#494). Fix
   pipe/github/latex column misalignment from post-width escaping
   (#244, #241). Fix OverflowError with very large integers (#565).
   Fix TypeError with bytes cells and intfmt (#566). Fix TypeError

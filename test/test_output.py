@@ -2830,6 +2830,51 @@ def test_textile_with_center_align():
     assert_equal(expected, result)
 
 
+@mark.parametrize(
+    ("tablefmt", "expected"),
+    [
+        (
+            "mediawiki",
+            "\n".join(
+                [
+                    '{| class="wikitable" style="text-align: left;"',
+                    "|+ <!-- caption -->",
+                    "|-",
+                    "! h &#124; 1   !! h &#33;&#33; 2",
+                    "|-",
+                    "| x &#124; y   || a &#124;&#124; b",
+                    "|}",
+                ]
+            ),
+        ),
+        (
+            "moinmoin",
+            "\n".join(
+                [
+                    "||<style=\"text-align: left;\"> ''' h &#124; 1   ''' "
+                    "||<style=\"text-align: left;\"> ''' h !! 2           ''' ||",
+                    '||<style="text-align: left;">  x &#124; y    '
+                    '||<style="text-align: left;">  a &#124;&#124; b  ||',
+                ]
+            ),
+        ),
+        (
+            "textile",
+            "\n".join(
+                [
+                    "|_.  h &#124; 1   |_. h !! 2           |",
+                    "|<. x &#124; y    |<. a &#124;&#124; b |",
+                ]
+            ),
+        ),
+    ],
+)
+def test_markup_formats_escape_pipes(tablefmt, expected):
+    "Regression: markup formats escape cell separators (issues #499, #501)"
+    result = tabulate([["x | y", "a || b"]], headers=["h | 1", "h !! 2"], tablefmt=tablefmt)
+    assert_equal(expected, result)
+
+
 def test_no_data():
     "Output: table with no data"
     expected = "\n".join(["strings    numbers", "---------  ---------"])

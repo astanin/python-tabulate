@@ -69,6 +69,11 @@ class DataRow:
     escape_map: dict = None
 
 
+def _with_escape_map(rowfmt, escape_map):
+    rowfmt.escape_map = escape_map
+    return rowfmt
+
+
 # A table structure is supposed to be:
 #
 #     --- lineabove ---------
@@ -328,6 +333,8 @@ _latex_row = DataRow("", "&", "\\\\", LATEX_ESCAPE_RULES)
 
 
 GITHUB_ESCAPE_RULES = {r"|": r"\|"}
+HTML_PIPE_ESCAPE_RULES = {r"|": r"&#124;"}
+MEDIAWIKI_HEADER_ESCAPE_RULES = {r"|": r"&#124;", r"!": r"&#33;"}
 
 
 def _rst_escape_first_column(rows, headers):
@@ -600,8 +607,10 @@ _table_formats = {
         linebelowheader=Line("|-", "", "", ""),
         linebetweenrows=Line("|-", "", "", ""),
         linebelow=Line("|}", "", "", ""),
-        headerrow=partial(_mediawiki_row_with_attrs, "!"),
-        datarow=partial(_mediawiki_row_with_attrs, "|"),
+        headerrow=_with_escape_map(
+            partial(_mediawiki_row_with_attrs, "!"), MEDIAWIKI_HEADER_ESCAPE_RULES
+        ),
+        datarow=_with_escape_map(partial(_mediawiki_row_with_attrs, "|"), HTML_PIPE_ESCAPE_RULES),
         padding=0,
         with_header_hide=None,
     ),
@@ -610,8 +619,10 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=None,
-        headerrow=partial(_moin_row_with_attrs, "||", header="'''"),
-        datarow=partial(_moin_row_with_attrs, "||"),
+        headerrow=_with_escape_map(
+            partial(_moin_row_with_attrs, "||", header="'''"), HTML_PIPE_ESCAPE_RULES
+        ),
+        datarow=_with_escape_map(partial(_moin_row_with_attrs, "||"), HTML_PIPE_ESCAPE_RULES),
         padding=1,
         with_header_hide=None,
     ),
@@ -690,8 +701,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=None,
-        headerrow=DataRow("|_. ", "|_.", "|"),
-        datarow=_textile_row_with_attrs,
+        headerrow=DataRow("|_. ", "|_.", "|", HTML_PIPE_ESCAPE_RULES),
+        datarow=_with_escape_map(_textile_row_with_attrs, HTML_PIPE_ESCAPE_RULES),
         padding=1,
         with_header_hide=None,
     ),
@@ -2352,8 +2363,8 @@ def tabulate(
         fmt = _table_formats.get(tablefmt, _table_formats["simple"])
     else:
         fmt = tablefmt
-    data_escape_map = fmt.datarow.escape_map if isinstance(fmt.datarow, DataRow) else None
-    header_escape_map = fmt.headerrow.escape_map if isinstance(fmt.headerrow, DataRow) else None
+    data_escape_map = getattr(fmt.datarow, "escape_map", None)
+    header_escape_map = getattr(fmt.headerrow, "escape_map", None)
 
     # format rows and columns, convert numeric values to strings
     cols = list(izip_longest(*list_of_lists))
