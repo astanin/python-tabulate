@@ -795,11 +795,11 @@ _ansi_escape_pat = rf"""
     |
         # terminal hyperlinks
         {_osc}8;        # OSC opening
-        ([^{_esc};]*)   # params: anything but ESC or ; (submatch 2)
+        ([^{_esc};\x07]*)  # params: anything but ESC, BEL, or ; (submatch 2)
         ;               # delimiter
-        ([^{_esc}]+)    # URI - anything but ESC (submatch 3)
+        ([^{_esc}\x07]+)   # URI: anything but ESC or BEL (submatch 3)
         {_st}           # ST
-        ([^{_esc}]+)    # link text - anything but ESC (submatch 4)
+        ([^{_esc}\x07]+)   # link text: anything but ESC or BEL (submatch 4)
         {_osc}8;;{_st}  # "closing" OSC sequence
     )
 """
@@ -1409,7 +1409,7 @@ def _prepend_row_index(rows, index):
     if index is None or index is False:
         return rows
     sans_rows, separating_lines = _remove_separating_lines(rows)
-    if isinstance(index, Sized) and len(index) != len(sans_rows):
+    if isinstance(index, Sized) and len(index) not in (len(sans_rows), len(rows)):
         raise ValueError(
             "index must be as long as the number of data rows: "
             f"len(index)={len(index)} len(rows)={len(sans_rows)}"

@@ -25,6 +25,13 @@
   Python >= 3.11 is now required. Python 3.10 support is dropped in
   this release (PEP 604 union syntax in type annotations already
   prevented importing on Python < 3.10).
+  Maintainer-requested bug fixes change some rendered output:
+  CRLF headers no longer add a blank row (#488). Wide-character
+  wrapping respects the requested width (#478). Blank lines survive
+  maxcolwidths (#440). BEL hyperlinks no longer inflate widths (#460).
+  Separator rows do not consume data-only indices or default DataFrame
+  labels (#464). Header alignment overrides do not change body
+  alignment (#476).
 
   OTHER CHANGES:
   Add support of the `Decimal` data type (formatted directly with

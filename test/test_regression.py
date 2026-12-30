@@ -643,8 +643,13 @@ def test_separating_lines_do_not_consume_row_indices():
     assert "| 1 | b |" in automatic
     assert "| 2 |" not in automatic
 
+    legacy = tabulate(rows, showindex=[10, 99, 20], tablefmt="grid")
+    assert "| 10 | a |" in legacy
+    assert "| 99 | b |" in legacy
+    assert "| 20 |" not in legacy
+
     with pytest.raises(ValueError, match="number of data rows"):
-        tabulate(rows, showindex=[10, 20, 30], tablefmt="grid")
+        tabulate(rows, showindex=[10, 20, 30, 40], tablefmt="grid")
 
 
 def test_separating_lines_preserve_dataframe_index_labels():
@@ -666,6 +671,10 @@ def test_separating_lines_preserve_dataframe_index_labels():
         ]
     )
     assert_equal(expected, result)
+
+    legacy = tabulate(frame, showindex=list(frame.index), tablefmt="grid")
+    assert "| row-a" in legacy
+    assert "| separator | b | 2 |" in legacy
 
 
 def test_headersalign_does_not_change_body_alignment():
@@ -704,6 +713,31 @@ def test_headersalign_does_not_change_body_alignment():
         '<td style="text-align: left;">42     </td></tr>'
     ) in explicit
 
+    pipe = tabulate(
+        [["item", 42]],
+        headers=["Label", "Value"],
+        tablefmt="pipe",
+        headersalign=("center", "left"),
+    )
+    assert "|:--------|--------:|" in pipe
+    assert "| item    |      42 |" in pipe
+
+    latex = tabulate(
+        [["item", 42]],
+        headers=["Label", "Value"],
+        tablefmt="latex",
+        headersalign=("center", "left"),
+    )
+    assert "\\begin{tabular}{lr}" in latex
+
+    mediawiki = tabulate(
+        [["item", 42]],
+        headers=["Label", "Value"],
+        tablefmt="mediawiki",
+        headersalign=("center", "left"),
+    )
+    assert '| item    || style="text-align: right;"|      42' in mediawiki
+
 
 def test_osc8_redos_payload_completes():
     "Regression: OSC 8 ReDoS payload must complete in linear time (issue #554)"
@@ -729,6 +763,27 @@ def test_osc8_redos_payload_completes():
         capture_output=True,
         text=True,
         timeout=10,
+        cwd=repo_root,
+    )
+    assert result.returncode == 0, f"subprocess failed: {result.stderr}"
+    assert "OK" in result.stdout
+
+
+def test_bel_osc8_redos_payload_completes():
+    "Regression: BEL terminators do not cause quadratic regex time (issues #460, #554)"
+    import os
+    import subprocess
+    import sys
+
+    payload = "\x1b]8;;" + "\x07" * 100000
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = "import sys, tabulate; tabulate.tabulate([[sys.stdin.read()]]); print('OK')"
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        input=payload,
+        capture_output=True,
+        text=True,
+        timeout=5,
         cwd=repo_root,
     )
     assert result.returncode == 0, f"subprocess failed: {result.stderr}"
