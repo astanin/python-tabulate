@@ -341,8 +341,11 @@ _latex_row = DataRow("", "&", "\\\\", LATEX_ESCAPE_RULES)
 GITHUB_ESCAPE_RULES = {r"|": r"\|"}
 
 _JIRA_MARKUP = re.compile(
-    r"(\[[^\[\]|\n]*\|(?:[A-Za-z][A-Za-z0-9+.-]*:|[#^~/])[^\[\]|\n]*(?:\|[^\[\]|\n]*)?\]"
-    r"|![^\s!|]+\.[A-Za-z0-9]+\|[^!|\n]+!)"
+    r"((?<!\\)\{code(?::[^{}\n]*)?\}(?:(?!\{code)[\s\S])*\{code\}"
+    r"|(?<!\\)\{noformat(?::[^{}\n]*)?\}(?:(?!\{noformat)[\s\S])*\{noformat\}"
+    r"|(?<!\\)\{panel:[^{}\n]*\}"
+    r"|(?<!\\)\[[^\s\[\]|][^\[\]\n]*\]"
+    r"|(?<![\\!\w])![^\s!|]+\.[A-Za-z0-9]+\|[^!|\n]+!)"
 )
 _WIKI_BRACKETS = re.compile(r"\[\[|\]\]|\{\{|\}\}")
 _WIKI_OPENERS = {"]]": "[[", "}}": "{{"}

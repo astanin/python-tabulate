@@ -2951,7 +2951,24 @@ def test_markup_escaping_preserves_protected_spans(tablefmt, value):
         ("jira", "if [ -f a || -f b ]", "if [ -f a &#124;&#124; -f b ]"),
         ("jira", "Hi! a | b!", "Hi! a &#124; b!"),
         ("jira", "x!=a|b!=c", "x!=a&#124;b!=c"),
-        ("jira", "[a|b]", "[a&#124;b]"),
+        ("jira", "[a|b]", "[a|b]"),
+        ("jira", "{code}a|b{code}", "{code}a|b{code}"),
+        ("jira", "{noformat}a|b{noformat}", "{noformat}a|b{noformat}"),
+        (
+            "jira",
+            "{panel:title=a|bgColor=#fff}b{panel}",
+            "{panel:title=a|bgColor=#fff}b{panel}",
+        ),
+        (
+            "jira",
+            "{code:title=x|borderStyle=solid}..{code}",
+            "{code:title=x|borderStyle=solid}..{code}",
+        ),
+        ("jira", "[text|ABC-1]", "[text|ABC-1]"),
+        ("jira", "{{a|b}}", "{{a&#124;b}}"),
+        ("jira", r"\[a|b]", r"\[a&#124;b]"),
+        ("jira", "[ a|b]", "[ a&#124;b]"),
+        ("jira", "{code}a|b", "{code}a&#124;b"),
         (
             "asciidoc",
             "https://example.com[Example | site]",
@@ -2978,7 +2995,14 @@ def test_jira_unclosed_markup_complete_quickly():
     import subprocess
     import sys
 
-    payload = "\n".join(("[a|" * 32000, "!a.b|" * 20000))
+    payload = "\n".join(
+        (
+            "[a|" * 32000,
+            "!a.b|" * 20000,
+            "{code:a}|" * 20000,
+            "{panel:|" * 20000,
+        )
+    )
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     code = (
         "import sys, tabulate; payloads = sys.stdin.read().splitlines(); "
