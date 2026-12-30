@@ -340,6 +340,13 @@ _latex_row = DataRow("", "&", "\\\\", LATEX_ESCAPE_RULES)
 
 GITHUB_ESCAPE_RULES = {r"|": r"\|"}
 
+_JIRA_MARKUP = re.compile(
+    r"((?<!\\)\{code(?::[^{}\n]*)?\}(?:(?!\{code)[\s\S])*\{code\}"
+    r"|(?<!\\)\{noformat(?::[^{}\n]*)?\}(?:(?!\{noformat)[\s\S])*\{noformat\}"
+    r"|(?<!\\)\{panel:[^{}\n]*\}"
+    r"|(?<!\\)\[[^\s\[\]|][^\[\]\n]*\]"
+    r"|(?<![\\!\w])![^\s!|]+\.[A-Za-z0-9]+\|[^!|\n]+!)"
+)
 _WIKI_BRACKETS = re.compile(r"\[\[|\]\]|\{\{|\}\}")
 _WIKI_OPENERS = {"]]": "[[", "}}": "{{"}
 _TEXTILE_CODE_SPANS = re.compile(r"((?<!\w)@[^@]*@)")
@@ -395,6 +402,33 @@ def _escape_wiki(text, outside_escape, link_escape=None):
 
 def _escape_html_pipes(text):
     return text.replace("|", "&#124;")
+
+
+def _escape_unescaped_pipes(text, replacement):
+    parts = []
+    backslashes = 0
+    for char in text:
+        if char == "|" and backslashes % 2 == 0:
+            parts.append(replacement)
+        else:
+            parts.append(char)
+        if char == "\\":
+            backslashes += 1
+        else:
+            backslashes = 0
+    return "".join(parts)
+
+
+def _escape_jira_text(text):
+    return _escape_unescaped_pipes(text, "&#124;")
+
+
+def _escape_jira(text):
+    return _escape_outside_spans(text, _JIRA_MARKUP, _escape_jira_text)
+
+
+def _escape_asciidoc(text):
+    return _escape_unescaped_pipes(text, r"\|")
 
 
 def _escape_moinmoin_text(text):
@@ -640,8 +674,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=None,
-        headerrow=DataRow("||", "||", "||"),
-        datarow=DataRow("|", "|", "|"),
+        headerrow=DataRow("||", "||", "||", _escape_jira),
+        datarow=DataRow("|", "|", "|", _escape_jira),
         padding=1,
         with_header_hide=None,
     ),
@@ -799,8 +833,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=Line("|====", "", "", ""),
-        headerrow=partial(_asciidoc_row, True),
-        datarow=partial(_asciidoc_row, False),
+        headerrow=_with_escape_map(partial(_asciidoc_row, True), _escape_asciidoc),
+        datarow=_with_escape_map(partial(_asciidoc_row, False), _escape_asciidoc),
         padding=1,
         with_header_hide=["lineabove"],
     ),

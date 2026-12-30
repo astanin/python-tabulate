@@ -17,6 +17,15 @@
   Single pipes in links, images, templates and Textile code spans are preserved.
   MediaWiki cell attributes in data, such as `style="color:red"| text`, no longer work because the pipe is escaped.
   Use the MediaWiki magic word `{{!}}` in place of the pipe.
+  `jira` now writes an unescaped literal `|` in cells and headers as `&#124;` (#588).
+  Valid Jira links and images keep their pipes.
+  Jira `code` and `noformat` blocks and `panel` parameters keep their pipes.
+  Pipes in other Jira markup are escaped.
+  Jira escaping follows atlassian-renderer 9.0.1 behavior.
+  `asciidoc` now writes an unescaped literal `|` in cells and headers as `\|` (#588).
+  AsciiDoc pipes in links are also escaped, because AsciiDoc requires it.
+  Other AsciiDoc inline markup retains its structure.
+  Existing backslash-escaped pipes in both formats are preserved.
   HTML (`html`, `unsafehtml`) and `moinmoin` formats now always emit
   `style="text-align: left;"` on left-aligned cells (previously omitted).
   The CLI console script entry point moved from `tabulate:_main` to
