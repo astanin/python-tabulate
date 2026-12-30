@@ -34,6 +34,8 @@
   emits trailing whitespace on lines).
   Add support of CSV and JSONL input data in CLI utility.
   Add support for Python 3.15.
+  Refresh README installation, Python version, and repository layout
+  documentation (#481, #583).
 
   BUG FIXES:
   Fix OSC 8 hyperlink regex causing exponential backtracking (ReDoS,

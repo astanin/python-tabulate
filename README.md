@@ -17,38 +17,26 @@ The main use cases of the library are:
 Installation
 ------------
 
+Python 3.11 or later is required.
+
 To install the Python library and the command line utility, run:
 
 ```shell
 pip install tabulate
 ```
 
-The command line utility will be installed as `tabulate` to `bin` on
-Linux (e.g. `/usr/bin`); or as `tabulate.exe` to `Scripts` in your
-Python installation on Windows (e.g. `C:\Python39\Scripts\tabulate.exe`).
+The command line utility is installed as `tabulate` on Linux and macOS,
+and as `tabulate.exe` on Windows. The script directory depends on your
+Python environment.
 
-You may consider installing the library only for the current user:
+To install both components for the current user, run:
 
 ```shell
 pip install tabulate --user
 ```
 
-In this case the command line utility will be installed to
-`~/.local/bin/tabulate` on Linux and to
-`%APPDATA%\Python\Scripts\tabulate.exe` on Windows.
-
-To install just the library on Unix-like operating systems:
-
-```shell
-TABULATE_INSTALL=lib-only pip install tabulate
-```
-
-On Windows:
-
-```shell
-set TABULATE_INSTALL=lib-only
-pip install tabulate
-```
+The current build system installs both components together. It does not
+support a library-only installation.
 
 Build status
 ------------
@@ -1212,6 +1200,14 @@ How to contribute
 See [CONTRIBUTING.md](https://github.com/astanin/python-tabulate/blob/master/CONTRIBUTING.md)
 for full guidelines. In short: open an issue first, one concern per PR,
 and maintain 100% test coverage.
+
+The main project files are:
+
+-   `tabulate/__init__.py`: library implementation.
+-   `tabulate/__main__.py`: module entry point for `python -m tabulate`.
+-   `tabulate/cli.py`: command-line utility.
+-   `test/`: test suite.
+-   `pyproject.toml`: package metadata, dependencies, and tool configuration.
 
 Contributions should include tests and an explanation for the changes
 they propose. Documentation (examples, docstrings, README.md) should be
