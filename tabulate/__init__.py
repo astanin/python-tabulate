@@ -1505,7 +1505,7 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
                 # raw_val has the same type as val (from _strip_ansi).
                 val = val.decode("utf-8", errors="replace")
                 raw_val = raw_val.decode("utf-8", errors="replace")
-            return val.replace(raw_val, formatted_val)
+            return _replace_visible(val, raw_val, formatted_val)
         else:
             if isinstance(val, str) and "," in val:
                 val = val.replace(",", "")  # handle thousands-separators
