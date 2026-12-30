@@ -1,7 +1,9 @@
 - 0.11.0:
   BREAKING CHANGES:
-  Maintainer-requested rendering fixes change affected decimal and
-  OSC 8 output (#248, #273, #245).
+  Numbers that `floatfmt` pads and groups with commas now align at the decimal point (#248).
+  Long OSC 8 links now wrap at `maxcolwidths`.
+  Each wrapped line closes and reopens the link.
+  A color reset code is no longer added after a link that has no color (#245, #273).
   Drop support of the legacy `youtrack` format (YouTrack changed its
   upstream table markup; use `github` or `pipe` Markdown tables instead).
   The `github` format is now an alias of `pipe`: it emits alignment colons

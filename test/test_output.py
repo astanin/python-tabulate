@@ -3413,6 +3413,20 @@ def test_preserve_whitespace_keeps_table_borders_aligned():
     assert "bar     " in result
 
 
+def test_pretty_disabled_alignment_with_colalign():
+    "Regression: pretty colalign keeps its existing behavior with stralign=None (#294)"
+    result = tabulate(
+        [["    foo ", "x"], ["bar", "yyyyy"]],
+        stralign=None,
+        colalign=["center", "right"],
+        tablefmt="pretty",
+    )
+    expected = "\n".join(
+        ["+-----+-------+", "| foo |     x |", "| bar | yyyyy |", "+-----+-------+"]
+    )
+    assert_equal(expected, result)
+
+
 def test_break_long_words():
     "Output: Default table output, with breakwords true."
     table_headers = ["h1", "h2", "h3"]
