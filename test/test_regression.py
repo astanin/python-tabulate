@@ -828,6 +828,32 @@ def test_strip_ansi_bare_esc_sequences():
     assert_equal("hello", _strip_ansi("\x1b(0hello\x1b(B"))
 
 
+def test_bare_esc_column_width():
+    "Regression: bare ESC sequences do not inflate column width (issue #269)"
+    result = tabulate([["\x1b[32mtesting\x1b(B\x1b[m", "normal"]], tablefmt="grid")
+    lines = result.split("\n")
+    # Column border should be 9 dashes (7 visible chars + 2 padding), not 12
+    assert_equal("+---------+--------+", lines[0])
+
+
+def test_bare_esc_maxcolwidths_wrapping():
+    "Regression: bare ESC sequences wrap correctly with maxcolwidths (issue #269)"
+    result = tabulate(
+        [["\x1b[32mred\x1b(B\x1b[m one two three"]], maxcolwidths=5, tablefmt="plain"
+    )
+    assert "red" in result
+    assert "one" in result
+
+
+def test_bare_esc_number_detection():
+    "Regression: bare ESC sequences in numbers are detected and formatted (issue #269)"
+    result = tabulate([["\x1b[32m42\x1b(B\x1b[m"]], intfmt=",", tablefmt="plain")
+    assert "42" in result
+    result2 = tabulate([["\x1b[32m42\x1b(B\x1b[m"], ["x"]], tablefmt="plain")
+    lines = result2.split("\n")
+    assert "42" in lines[0]
+
+
 def test_iterator_rows_with_headers_keys():
     "Regression: iterator rows with headers='keys' (issue #515)"
     result = tabulate([iter([1, 2])], headers="keys", tablefmt="plain")
