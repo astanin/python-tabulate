@@ -99,6 +99,16 @@ def test_textwrapper_len_no_wcwidth():
         assert T._CustomTextWrap._len("\x1b[31mhello\x1b[0m") == 5
 
 
+def test_bel_osc8_width_no_wcwidth():
+    "Regression: BEL hyperlinks do not inflate widths without wcwidth (issue #460)"
+    with patch.object(T, "wcwidth", None), patch.object(T, "WIDE_CHARS_MODE", False):
+        label = "\x1b]8;;https://example.com\x07docs\x1b]8;;\x07"
+        assert T._CustomTextWrap._len(label) == 4
+        assert T._visible_width(label) == 4
+        result = tabulate([[label, "ok"]], headers=["name", "state"], tablefmt="grid")
+        assert result.splitlines()[0] == "+--------+---------+"
+
+
 # ---------------------------------------------------------------------------
 # End-to-end tabulate() with wide characters, no wcwidth
 # ---------------------------------------------------------------------------

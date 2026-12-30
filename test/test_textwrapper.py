@@ -322,6 +322,20 @@ def test_osc8_close_matches_opening_terminator():
     assert_equal("\x1b]8;;\x1b\\", _osc8_close_for("\x1b]8;;https://example.com\x1b\\"))
 
 
+def test_wrap_bel_osc8_link_end_to_end():
+    "Regression: every wrapped BEL link line reopens and closes with BEL (issues #460, #245)"
+    opening = "\x1b]8;;https://example.com\x07"
+    closing = "\x1b]8;;\x07"
+    lines = CTW(width=10).wrap(opening + "This is a link with a long label" + closing)
+    assert_equal(
+        ["This is a", "link with", "a long", "label"],
+        [_strip_ansi(line) for line in lines],
+    )
+    for line in lines:
+        assert line.startswith(opening)
+        assert line.endswith(closing)
+
+
 def test_wrap_colored_osc8_link_text():
     "Regression: wrapping preserves colors inside OSC 8 link text (issues #273, #245)"
     opening = "\x1b]8;;https://example.com\x1b\\"

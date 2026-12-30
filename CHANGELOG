@@ -29,13 +29,16 @@
   Python >= 3.11 is now required. Python 3.10 support is dropped in
   this release (PEP 604 union syntax in type annotations already
   prevented importing on Python < 3.10).
-  Maintainer-requested bug fixes change some rendered output:
-  CRLF headers no longer add a blank row (#488). Wide-character
-  wrapping respects the requested width (#478). Blank lines survive
-  maxcolwidths (#440). BEL hyperlinks no longer inflate widths (#460).
-  Separator rows do not consume data-only indices or default DataFrame
-  labels (#464). Header alignment overrides do not change body
-  alignment (#476).
+  `headersalign` no longer changes the alignment of body cells.
+  This affects all formats that write column alignment, such as `html`, `pipe`, `latex` and `mediawiki` (#476).
+  Use `colalign` to align body cells.
+  `maxcolwidths` now keeps blank lines in cells, so rows can be taller (#440).
+  CRLF in a header is now one line break, not two (#488).
+  Default DataFrame index labels now stay with their rows when the table has separating lines (#464).
+  A `showindex` list can have one value for each data row.
+  A list with one value for each row, separating lines included, is still accepted and gives the same output as before.
+  Links that end with BEL no longer make columns too wide when `wcwidth` is not installed (#460).
+  Wide characters no longer make wrapped lines exceed the width (#478).
 
   OTHER CHANGES:
   Add support of the `Decimal` data type (formatted directly with
