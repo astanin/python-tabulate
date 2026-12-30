@@ -2,7 +2,7 @@
 
 import pytest
 
-from tabulate import DataRow, Line, TableFormat, tabulate
+from tabulate import SEPARATING_LINE, DataRow, Line, TableFormat, tabulate
 
 from common import assert_equal, skip
 
@@ -600,6 +600,109 @@ def test_github_escape_pipe_character():
     result = tabulate([["foo|bar"]], headers=("spam|eggs",), tablefmt="github")
     expected = "| spam\\|eggs   |\n|:-------------|\n| foo\\|bar     |"
     assert_equal(expected, result)
+
+
+def test_crlf_header_matches_lf_header():
+    "Regression: CRLF is one line break in multiline headers (issue #488)"
+    expected = tabulate([[1]], headers=["A\nB"], tablefmt="grid")
+    result = tabulate([[1]], headers=["A\r\nB"], tablefmt="grid")
+    assert_equal(expected, result)
+
+
+def test_wrap_preserves_blank_lines():
+    "Regression: wrapping preserves intentional blank lines (issue #440)"
+    result = tabulate([["para 1\n\n para 2"]], maxcolwidths=[20], tablefmt="grid")
+    expected = "\n".join(
+        ["+---------+", "| para 1  |", "|         |", "|  para 2 |", "+---------+"]
+    )
+    assert_equal(expected, result)
+
+
+def test_bel_terminated_osc8_has_visible_text_width():
+    "Regression: BEL-terminated OSC 8 sequences are invisible (issue #460)"
+    from tabulate import _CustomTextWrap, _strip_ansi
+
+    for terminator in ("\x1b\\", "\x07"):
+        label = f"\x1b]8;;https://example.com{terminator}docs\x1b]8;;{terminator}"
+        assert_equal("docs", _strip_ansi(label))
+        assert_equal(b"docs", _strip_ansi(label.encode()))
+        assert_equal(4, _CustomTextWrap._len(label))
+
+
+def test_separating_lines_do_not_consume_row_indices():
+    "Regression: separator rows do not consume row indices (issue #464)"
+    rows = [["a"], SEPARATING_LINE, ["b"]]
+    result = tabulate(rows, showindex=[10, 20], tablefmt="grid")
+    expected = "\n".join(
+        ["+----+---+", "| 10 | a |", "+----+---+", "+----+---+", "| 20 | b |", "+----+---+"]
+    )
+    assert_equal(expected, result)
+
+    automatic = tabulate(rows, showindex="always", tablefmt="grid")
+    assert "| 0 | a |" in automatic
+    assert "| 1 | b |" in automatic
+    assert "| 2 |" not in automatic
+
+    with pytest.raises(ValueError, match="number of data rows"):
+        tabulate(rows, showindex=[10, 20, 30], tablefmt="grid")
+
+
+def test_separating_lines_preserve_dataframe_index_labels():
+    "Regression: separator rows do not shift DataFrame labels (issue #464)"
+    pd = pytest.importorskip("pandas")
+    frame = pd.DataFrame(
+        [["a", 1], [SEPARATING_LINE, None], ["b", 2]],
+        index=["row-a", "separator", "row-b"],
+    )
+    result = tabulate(frame, tablefmt="grid")
+    expected = "\n".join(
+        [
+            "+-------+---+---+",
+            "| row-a | a | 1 |",
+            "+-------+---+---+",
+            "+-------+---+---+",
+            "| row-b | b | 2 |",
+            "+-------+---+---+",
+        ]
+    )
+    assert_equal(expected, result)
+
+
+def test_headersalign_does_not_change_body_alignment():
+    "Regression: header alignment does not mutate body alignment (issue #476)"
+    result = tabulate(
+        [["item", 42]],
+        headers=["Label", "Value"],
+        tablefmt="html",
+        headersalign=("center", "left"),
+    )
+    expected = "\n".join(
+        [
+            "<table>",
+            "<thead>",
+            '<tr><th style="text-align: center;"> Label </th>'
+            '<th style="text-align: left;">Value  </th></tr>',
+            "</thead>",
+            "<tbody>",
+            '<tr><td style="text-align: left;">item   </td>'
+            '<td style="text-align: right;">     42</td></tr>',
+            "</tbody>",
+            "</table>",
+        ]
+    )
+    assert_equal(expected, result)
+
+    explicit = tabulate(
+        [["item", 42]],
+        headers=["Label", "Value"],
+        tablefmt="html",
+        colalign=("right", "left"),
+        headersalign=("center", "center"),
+    )
+    assert (
+        '<tr><td style="text-align: right;">   item</td>'
+        '<td style="text-align: left;">42     </td></tr>'
+    ) in explicit
 
 
 def test_osc8_redos_payload_completes():

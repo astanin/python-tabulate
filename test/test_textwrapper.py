@@ -346,6 +346,18 @@ def test_wrap_wide_char_no_column_overflow():
             )
 
 
+def test_wrap_wide_char_respects_remaining_width():
+    "TextWrapper: a wide char moves to the next line when only part of it fits (issue #478)."
+    try:
+        import wcwidth
+    except ImportError:
+        skip("test_wrap_wide_char_respects_remaining_width is skipped")
+
+    result = CTW(width=3).wrap("a 글글")
+    assert_equal(["a ", "글", "글"], result)
+    assert all(wcwidth.wcswidth(line) <= 3 for line in result)
+
+
 def test_wrap_max_lines_placeholder_on_current_line():
     """TextWrapper: max_lines truncation appends placeholder to current line after
     popping trailing words that don't leave room for it (while-loop A.inner branch)"""

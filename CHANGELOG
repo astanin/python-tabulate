@@ -38,8 +38,11 @@
   BUG FIXES:
   Fix OSC 8 hyperlink regex causing exponential backtracking (ReDoS,
   #554). Fix _strip_ansi() TypeError on bytes input (#555). Fix
-  TypeError with iterator rows and headers="keys" (#515). Accept
-  tuples and generators for rowalign/maxcolwidths (#434). Fix
+  TypeError with iterator rows and headers="keys" (#515). Fix CRLF
+  headers, wide-character wrapping, blank-line wrapping, BEL hyperlinks,
+  separator row indices, and header alignment overrides (#488, #478,
+  #440, #460, #464, #476). Accept tuples and generators for
+  rowalign/maxcolwidths (#434). Fix
   maxcolwidths cell casting to honor disable_numparse and avoid
   crashes on thousands-separated and ANSI-colored numbers, and
   corrupting strings like "False" (#428, #448). Fix pandas NA
