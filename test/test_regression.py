@@ -838,20 +838,18 @@ def test_bare_esc_column_width():
 
 def test_bare_esc_maxcolwidths_wrapping():
     "Regression: bare ESC sequences wrap correctly with maxcolwidths (issue #269)"
+    from tabulate import _strip_ansi
+
     result = tabulate(
         [["\x1b[32mred\x1b(B\x1b[m one two three"]], maxcolwidths=5, tablefmt="plain"
     )
-    assert "red" in result
-    assert "one" in result
+    assert_equal(["red", "one", "two", "three"], _strip_ansi(result).splitlines())
 
 
 def test_bare_esc_number_detection():
     "Regression: bare ESC sequences in numbers are detected and formatted (issue #269)"
-    result = tabulate([["\x1b[32m42\x1b(B\x1b[m"]], intfmt=",", tablefmt="plain")
-    assert "42" in result
-    result2 = tabulate([["\x1b[32m42\x1b(B\x1b[m"], ["x"]], tablefmt="plain")
-    lines = result2.split("\n")
-    assert "42" in lines[0]
+    result = tabulate([["\x1b[32m1234\x1b(B\x1b[m"], ["1234567"]], intfmt=",", tablefmt="plain")
+    assert_equal("  \x1b[32m1,234\x1b(B\x1b[m\n1234567", result)
 
 
 def test_iterator_rows_with_headers_keys():
