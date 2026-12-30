@@ -2843,6 +2843,27 @@ def test_textile_with_center_align():
     ("tablefmt", "expected"),
     [
         (
+            "jira",
+            "\n".join(
+                [
+                    "|| h &#124; 1   || h !! 2           ||",
+                    "| x &#124; y   | a &#124;&#124; b |",
+                ]
+            ),
+        ),
+        (
+            "asciidoc",
+            "\n".join(
+                [
+                    '[cols="<10,<10",options="header"]',
+                    "|====",
+                    r"| h \| 1   | h !! 2",
+                    r"| x \| y   | a \|\| b",
+                    "|====",
+                ]
+            ),
+        ),
+        (
             "mediawiki",
             "\n".join(
                 [
@@ -2879,7 +2900,7 @@ def test_textile_with_center_align():
     ],
 )
 def test_markup_formats_escape_pipes(tablefmt, expected):
-    "Regression: markup formats escape cell separators (issues #499, #501)"
+    "Regression: markup formats escape cell separators (issues #499, #501, #588)"
     result = tabulate([["x | y", "a || b"]], headers=["h | 1", "h !! 2"], tablefmt=tablefmt)
     assert_equal(expected, result)
 
@@ -2908,6 +2929,35 @@ def test_markup_escaping_preserves_protected_spans(tablefmt, value):
     assert value in header_result
     assert "&#124;" not in data_result
     assert "&#124;" not in header_result
+
+
+@mark.parametrize(
+    ("tablefmt", "value", "expected"),
+    [
+        (
+            "jira",
+            "[Atlassian|https://atlassian.com]",
+            "[Atlassian&#124;https://atlassian.com]",
+        ),
+        ("jira", "!image.jpg|thumbnail!", "!image.jpg&#124;thumbnail!"),
+        (
+            "asciidoc",
+            "https://example.com[Example | site]",
+            r"https://example.com[Example \| site]",
+        ),
+        ("asciidoc", "*bold | text*", r"*bold \| text*"),
+        ("jira", r"x \| y", r"x \| y"),
+        ("asciidoc", r"x \| y", r"x \| y"),
+        ("jira", r"x \\| y", r"x \\&#124; y"),
+        ("asciidoc", r"x \\| y", r"x \\\| y"),
+    ],
+)
+def test_jira_and_asciidoc_escaping_preserves_markup(tablefmt, value, expected):
+    "Regression: escaping preserves Jira and AsciiDoc markup (issue #588)"
+    data_result = tabulate([[value]], tablefmt=tablefmt)
+    header_result = tabulate([["x"]], headers=[value], tablefmt=tablefmt)
+    assert expected in data_result
+    assert expected in header_result
 
 
 def test_mediawiki_escapes_only_outer_pipes_around_nested_spans():

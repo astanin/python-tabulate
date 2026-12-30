@@ -397,6 +397,29 @@ def _escape_html_pipes(text):
     return text.replace("|", "&#124;")
 
 
+def _escape_unescaped_pipes(text, replacement):
+    parts = []
+    backslashes = 0
+    for char in text:
+        if char == "|" and backslashes % 2 == 0:
+            parts.append(replacement)
+        else:
+            parts.append(char)
+        if char == "\\":
+            backslashes += 1
+        else:
+            backslashes = 0
+    return "".join(parts)
+
+
+def _escape_jira(text):
+    return _escape_unescaped_pipes(text, "&#124;")
+
+
+def _escape_asciidoc(text):
+    return _escape_unescaped_pipes(text, r"\|")
+
+
 def _escape_moinmoin_text(text):
     return _MOIN_PIPE_SEPARATORS.sub("&#124;", text)
 
@@ -640,8 +663,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=None,
-        headerrow=DataRow("||", "||", "||"),
-        datarow=DataRow("|", "|", "|"),
+        headerrow=DataRow("||", "||", "||", _escape_jira),
+        datarow=DataRow("|", "|", "|", _escape_jira),
         padding=1,
         with_header_hide=None,
     ),
@@ -799,8 +822,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=Line("|====", "", "", ""),
-        headerrow=partial(_asciidoc_row, True),
-        datarow=partial(_asciidoc_row, False),
+        headerrow=_with_escape_map(partial(_asciidoc_row, True), _escape_asciidoc),
+        datarow=_with_escape_map(partial(_asciidoc_row, False), _escape_asciidoc),
         padding=1,
         with_header_hide=["lineabove"],
     ),
