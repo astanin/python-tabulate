@@ -1254,7 +1254,7 @@ tox -e py311-extra,py312-extra
 (this may take a long time the first time, because NumPy and Pandas will
 have to be installed in the new virtual environments)
 
-To fix code formatting:
+To check code formatting and lint rules:
 
 ```shell
 tox -e lint
@@ -1266,9 +1266,11 @@ individual Python versions.
 To test the "doctest" examples and their outputs in `README.md`:
 
 ```shell
-python3 -m pip install pytest-doctestplus[md]
-python3 -m doctest README.md
+pytest --doctest-glob="README.md"
 ```
+
+README doctests are included in the default test run (see `addopts` in
+`pyproject.toml`).
 
 Contributors
 ------------
