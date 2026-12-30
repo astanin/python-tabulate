@@ -1,5 +1,5 @@
 ## Summary
-- Link the issue this PR addresses (required — no issue, no merge)
+- Link the issue this PR addresses, including minimal repro and version/commit (required: no issue, no merge)
 - One sentence describing the change
 
 ## Verification
@@ -7,6 +7,8 @@
 - [ ] `ruff check` and `ruff format --check` pass
 - [ ] CHANGELOG updated (if user-facing change)
 - [ ] No existing tests modified to accommodate breaking changes
+- [ ] Single concern only; no unrelated code or formatting changes
+- [ ] Human-authored contribution (not an unsolicited AI, agent, or bot submission)
 - [ ] I have the right to submit this code under the MIT license
 
 Closes #

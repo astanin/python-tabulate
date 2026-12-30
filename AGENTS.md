@@ -1,23 +1,40 @@
 # AGENTS.md
 
+**Authorization boundary:** Automated or agent-operated PRs are only permitted
+when run by a repository maintainer. External or unsolicited agent PRs are
+closed without review. Non-maintainer contributions must be personally authored
+and submitted by a human who understands the change.
+
 Guidance for AI coding agents working on this repository.
 
 ## Project
 
-`python-tabulate` — a mature, popular Python library for pretty-printing
-tabular data. Zero mandatory runtime dependencies. Priorities: stability,
-backward compatibility, and broad Python version support over new features.
+`python-tabulate` is a mature, popular Python library for pretty-printing
+tabular data. It has zero mandatory runtime dependencies.
+
+## Maintenance Priorities
+
+1. Maintain 100% coverage before changing any uncovered code.
+2. Fix security issues and crashes.
+3. Maintain Python version support and backward compatibility.
+4. Avoid unnecessary new features.
 
 ## Non-Negotiable Rules
 
 1. **Never open a PR without a linked issue.** File an issue with a minimal
-   reproduction first.
+   reproduction case and the affected version or commit hash first.
+   Maintainer-directed release, CI, or governance chores may omit an issue
+   link when explicitly instructed by the maintainer.
 2. **One concern per branch/PR.** No bundled changes, no drive-by reformatting.
 3. **100% coverage is enforced.** Run tests with `--cov-fail-under=100` before
-   pushing. Add tests for any code you touch.
-4. **Never modify existing tests to make a breaking change pass.** Tests encode
-   the behavioral contract. If your change breaks a test, fix the change — not
-   the test. Altering tests to force acceptance is grounds for rejection.
+   pushing. Add tests for any code you touch. Do not modify uncovered lines of
+   code. If a path lacks coverage (for example, under optional dependencies or
+   platform branches), add tests covering its existing behavior first.
+4. **Never modify existing tests to make a breaking or unrequested behavior
+   change pass.** Tests encode the behavioral contract. Existing test
+   assertions may only be updated when the linked issue proves the prior
+   expectation was a bug and a maintainer approves. Altering tests to force
+   acceptance is grounds for rejection.
 5. **Don't add dependencies** unless explicitly requested.
 6. **Don't introduce syntax newer than Python 3.11** (`target-version = "py311"`).
 7. **Ensure you have the right to submit the code.** Contributions must be
@@ -29,12 +46,15 @@ backward compatibility, and broad Python version support over new features.
    Write for non-native English speakers.
 9. **Use ASCII only** in code, comments, documentation, and commit messages.
    No emoji, no pseudo-graphics (box-drawing characters, arrows), no non-ASCII
-   symbols — unless genuinely necessary for the change itself (for example, a
+   symbols unless genuinely necessary for the change itself (for example, a
    fix for emoji or CJK rendering).
 
 ## Commands
 
 ```shell
+# Install dev dependencies
+pip install pytest pytest-cov numpy pandas "wcwidth>=0.6.0" "ruff==0.15.4" pyarrow
+
 # Full test suite with coverage gate
 pytest --doctest-modules --ignore benchmark --doctest-glob="README.md" \
     --cov=tabulate --cov-branch --cov-fail-under=100
@@ -53,6 +73,4 @@ Use `dev/<short-description>` for topic branches. Never commit directly to
 - Don't add new table formats or third-party integrations without maintainer
   sign-off on an issue first.
 - Don't reformat or modernize code outside the scope of your fix.
-- Don't submit PRs on behalf of non-maintainer users — non-maintainer
-  contributions must be personally authored and submitted by a human who
-  understands the change. Agent-initiated submissions will be closed.
+- Unsolicited paid, bounty, or commercial fix proposals are not accepted.

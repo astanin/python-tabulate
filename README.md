@@ -1209,6 +1209,10 @@ The full version history can be found at the [changelog](https://github.com/asta
 How to contribute
 -----------------
 
+See [CONTRIBUTING.md](https://github.com/astanin/python-tabulate/blob/master/CONTRIBUTING.md)
+for full guidelines. In short: open an issue first, one concern per PR,
+and maintain 100% test coverage.
+
 Contributions should include tests and an explanation for the changes
 they propose. Documentation (examples, docstrings, README.md) should be
 updated accordingly.
@@ -1269,12 +1273,6 @@ To test the "doctest" examples and their outputs in `README.md`:
 python3 -m pip install pytest-doctestplus[md]
 python3 -m doctest README.md
 ```
-
-Contributing
-------------
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines. In short: open an
-issue first, one concern per PR, and maintain 100% test coverage.
 
 Contributors
 ------------
