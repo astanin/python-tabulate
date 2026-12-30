@@ -2,122 +2,137 @@
 
 ## Snapshot and scope
 
-- **Review date:** 2026-12-29 (UTC).
-- **Reviewed baseline:** `master` at `268615a5c27dc40e5c22454c07b44d5c50410da0`.
+- **Review date:** 2026-12-29 (UTC), updated with independent second-pass verification and maintainer policy decisions.
+- **Reviewed baseline:** `master` at `268615a5c27dc40e5c22454c07b44d5c50410da0` (compared against `v0.10.0` at `3b4cd50` and `dev/more-test-coverage` at `38c5029`).
 - **Repository:** [astanin/python-tabulate](https://github.com/astanin/python-tabulate).
-- **Backlog snapshot:** 80 open issues and 100 open pull requests; all 100 open PRs targeted `master`.
-- **Scope:** project health, Python-version support, test/coverage readiness, contribution governance, backlog triage, and a focused review of PR #498.
-- **Change control:** this report is the only intended file addition. No source code, issue, or existing PR was modified during the review.
-
-This is an evidence review, not a merge approval. GitHub state and CI results can change after the snapshot; the independent reviewer should repeat the linked checks before making a decision.
+- **Backlog snapshot:** 80 open issues and 100 open pull requests targeting `master` (plus Draft PR #553 tracking this report).
+- **Scope:** project health, `0.11.0` breaking-change inventory, test/coverage readiness, Python-version support, contribution governance, backlog triage, and a focused review of PR #498.
+- **Change control:** this report is the only intended file on `vibe/dev-review-c5e2cc`. No source code, issue, or existing PR was modified during the review.
 
 ## Executive findings
 
-1. **Python support needs a deliberate update.** The project declares Python 3.10–3.14, while upstream Python 3.15 is stable and Python 3.10 reached end-of-life on 2026-10-01. Add 3.15 through packaging, tox, and CI; make any 3.10 removal an explicit compatibility/release decision.
-2. **The test suite is green locally, but the proposed 100% coverage gate is not met.** On Python 3.12.16, 382 tests passed and 1 skipped, with 92% branch-aware coverage. The CI workflow uploads coverage but has no `--cov-fail-under=100` gate.
-3. **PR #498 addresses a confirmed, potentially high-severity denial of service.** A 96-byte OSC 8 input exceeded a 5-second local timeout on the baseline. The proposed regex is a promising minimal fix, but the PR should receive changes before merging: compatibility semantics need review, the timing test is fragile, and no CI checks or reviews are reported.
-4. **The backlog needs deduplication before acceptance.** Several crashes and OSC 8 fixes have multiple competing PRs. Confirmed crashes and data-loss reports should be prioritized over new formats, integrations, and broad performance rewrites.
-5. **There is no documented branching or AI-contribution policy.** The README asks for tests, an explanation, and documentation updates, but there is no `CONTRIBUTING.md`, PR template, security policy, or AI-specific rule. `dev/more-test-coverage` is a topic branch for open PR #421, not a shared development branch.
+1. **Strict maintenance execution order (maintainer policy):**
+   - **Phase 1:** Reach **100% test coverage first**, blocking any changes to uncovered lines of code until they are covered.
+   - **Phase 2:** Fix security issues, crashes, silent data-loss bugs, and accidental regressions.
+   - **Phase 3:** Update support for recent Python versions (add Python 3.15 while maintaining backward compatibility across existing supported versions, including Python 3.10).
+2. **100% coverage is much closer than `master` alone indicates.** On Python 3.12.16, `master` passes 382 tests (1 skipped) at **92%** branch-aware coverage (60 missed statements, 34 partial branches). However, the maintainer's own topic branch `dev/more-test-coverage` ([PR #421](https://github.com/astanin/python-tabulate/pull/421), `38c5029`) already reaches **96%** branch-aware coverage (404 passed, 1 skipped) with only **25 missed statements** and **23 partial branches** remaining.
+3. **`master` already contains breaking changes for `0.11.0` (58 commits since `v0.10.0`) plus unintended regressions.** Intentional breaking changes (dropping `youtrack`, aliasing `github` to `pipe`, escaping `|` in `pipe`/`github`, always emitting `text-align: left` in `html`/`unsafehtml`/`moinmoin`, moving the CLI entry point to `tabulate.cli:_main`, requiring `wcwidth>=0.6.0` for `[widechars]`, and PEP 604 annotations requiring Python `>=3.10` at import time) make `0.11.0` a breaking release and must be thoroughly documented. Accidental regressions introduced in `v0.10.0..master`—notably post-padding `|` escaping that misaligns `pipe`/`github` columns, `DataRow` losing `namedtuple` unpacking/indexing/hashability, `tabulate._main` disappearing, and `cli._main` closing `sys.stdout` on in-process runs—should be repaired or explicitly decided before release.
+4. **PR #498 confirms a high-availability OSC 8 ReDoS issue, but cannot be accepted as-is.** A 96-byte OSC 8 payload hangs `tabulate()` in exponential backtracking. However, [PR #498](https://github.com/astanin/python-tabulate/pull/498) has **no linked valid issue** (referencing only PRs #443 and #495), rejects valid hyphenated/empty OSC 8 parameters (`id=doc-1`, `id=`), uses a fragile wall-clock timing assertion (`elapsed < 1.0`), and has no CI checks. File a valid security/bug tracking issue and land a clean linear-time fix in Phase 2 once 100% coverage is enforced.
+5. **Strict PR rejection rules eliminate most backlog noise.** Branch and burst analysis shows the majority (~65–75+) of open PRs are unsolicited AI/agent submissions (`batch21-*`, `big20-*`, `codex/*`, `patchpilot/*`, `cook/*`, and date-stamped multi-PR bursts). Under maintainer policy, **unsolicited AI contributions**, **PRs changing two or more unrelated things** (e.g., #455, #495, #533, #544, #546), **fix PRs that do not reference a valid issue** (e.g., #420, #447, #468 citing unrelated #440, #498, #533, #544), and **PRs changing project vision or unrelated code lines** must be rejected.
 
 ## 1. Current project state
 
 | Area | Finding | Evidence |
 |---|---|---|
-| Packaging | `requires-python = ">=3.10"`; classifiers list 3.10 through 3.14. | `pyproject.toml:12-23` |
+| Packaging | `requires-python = ">=3.10"`; classifiers list 3.10 through 3.14; build backend migrated from `setuptools` to `flit_scm`. | `pyproject.toml:1-25` |
 | Test environments | Tox lists `py310` through `py314`; GitHub Actions tests those versions on Linux, Windows, and macOS. | `tox.ini:10-20`; `.github/workflows/tabulate.yml:9-31` |
-| Test style | Pytest runs unit tests, module doctests, and README doctests. CI installs NumPy, pandas, and `wcwidth`. | `pyproject.toml:51-52`; `.github/workflows/tabulate.yml:24-31` |
-| Coverage | CI uses `--cov=tabulate --cov-branch --cov-report=xml` and uploads to Codecov. | `.github/workflows/tabulate.yml:27-34` |
-| Lint | Pre-commit pins Ruff 0.15.4, while the development dependency is `ruff>=0.15.4` and tox installs unpinned `ruff`. | `.pre-commit-config.yaml:1-5`; `pyproject.toml:41-49`; `tox.ini:31-36` |
-| Contribution guidance | Tests, an explanation, and corresponding documentation are requested. | `README.md:1209-1219` |
-| Governance files | No repository or owner-level `.github` contribution, AI, security, code-of-conduct, issue, or PR-template policy was found. | Repository file inventory and GitHub community profile |
+| Test style | Pytest runs unit tests, module doctests, and README doctests. CI installs NumPy, pandas, and `wcwidth>=0.6.0`. | `pyproject.toml:51-52`; `.github/workflows/tabulate.yml:24-31` |
+| Coverage | CI uses `--cov=tabulate --cov-branch --cov-report=xml` and uploads to Codecov, with no failure threshold yet. | `.github/workflows/tabulate.yml:27-34` |
+| Lint | Pre-commit pins Ruff `v0.15.4`, while `pyproject.toml` specifies `ruff>=0.15.4` and `tox -e lint` installs unpinned `ruff`. | `.pre-commit-config.yaml:1-5`; `pyproject.toml:41-49`; `tox.ini:31-36` |
+| Contribution guidance | README requests tests, an explanation, and documentation updates (`README.md:1257-1271` also has stale lint/doctest commands). | `README.md:1209-1271` |
+| Governance files | No `CONTRIBUTING.md`, `SECURITY.md`, PR template, or issue templates exist yet; `main-rules` ruleset (`2009736`) is disabled. | Repository inventory and GitHub rulesets API |
 
-### Local verification
+### Local verification (`master` vs. `dev/more-test-coverage`)
 
-The full suite was run in a temporary environment, without writing bytecode or pytest cache files into the checkout:
+Both `master` (`268615a`) and the maintainer's coverage branch `dev/more-test-coverage` (`38c5029`, [PR #421](https://github.com/astanin/python-tabulate/pull/421)) were verified locally in an isolated virtual environment without writing bytecode or cache files into the checkout:
 
 ```console
-PYTHONPATH=. python -m pytest -q \
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. python -m pytest -q \
   --doctest-modules --ignore benchmark --doctest-glob="README.md" \
   --cov=tabulate --cov-branch --cov-report=term-missing
 ```
 
-Environment: Python 3.12.16, pytest 9.2.0, pytest-cov 7.1.0, NumPy 2.6.0, pandas 3.1.2, and `wcwidth` 0.9.6.
+Environment: Python 3.12.16, pytest 9.2.0, pytest-cov 7.1.0, NumPy 2.6.0, pandas 3.1.2, pyarrow 27.0.0, and `wcwidth` 0.9.6.
 
-| Result | Value |
-|---|---:|
-| Collected | 383 |
-| Passed | 382 |
-| Skipped | 1 |
-| Total statements | 958 |
-| Missed statements | 60 |
-| Branches | 456 |
-| Partial branches | 34 |
-| Branch-aware coverage | **92%** |
+| Metric | `master` (`268615a`) | `dev/more-test-coverage` (`38c5029`) |
+|---|---:|---:|
+| Collected | 383 | 405 |
+| Passed | 382 | 404 |
+| Skipped | 1 (`test_output.py:2843`) | 1 (`test_output.py:2843`) |
+| Total statements | 958 | 946 |
+| Missed statements | 60 | **25** |
+| Total branches | 456 | 454 |
+| Partial branches | 34 | **23** |
+| Branch-aware coverage | **92%** | **96%** |
 
-Coverage by file was 91% for `tabulate/__init__.py`, 100% for `tabulate/cli.py`, and 0% for `tabulate/__main__.py`. Codecov comments on reviewed PRs reported approximately 90.18–90.20% project coverage; the comment on PR #421 reported 94.92% at that PR's head. These figures are not directly comparable because dependency sets, platforms, and aggregation differ, but none establishes the requested 100% baseline.
+On `master`, file coverage is 91% for `tabulate/__init__.py`, 100% for `tabulate/cli.py`, and 0% for `tabulate/__main__.py`. On `dev/more-test-coverage` (which adds `test/test_no_wcwidth.py`, bytes/wrapping/format tests, and `# pragma: no cover` on import/entrypoint guards), `tabulate/cli.py` and `tabulate/__main__.py` are at 100%, leaving only 25 missed statements in `tabulate/__init__.py` (primarily defensive `TypeError`/`ValueError` guards, older `wcwidth` fallback without `wcwidth.width`, colored-float fallback, DataFrame multi-index name list handling, and the completely untested sequence-valued `intfmt` branch at lines 2352–2354).
 
-Ruff 0.15.4 passed both `ruff check` and `ruff format --check`. Ruff 0.17.8 reported 269 lint errors and a README formatting difference. This is a reproducibility/maintenance issue, not evidence that the pinned project checks currently fail.
+Ruff `0.15.4` passed both `ruff check` and `ruff format --check` cleanly. Unpinned newer Ruff (`0.17.8`) reports lint and README formatting differences, confirming why Ruff must be pinned consistently across pre-commit, `pyproject.toml`, and `tox.ini`.
 
-## 2. Python-version support
+## 2. Unreleased `0.11.0` breaking changes and regressions (`v0.10.0..master`)
 
-The [Python developer guide](https://devguide.python.org/versions/) and [PEP 790](https://peps.python.org/pep-0790/) establish the following status at the review date:
+There are 58 commits on `master` since `v0.10.0` (`3b4cd50`, tagged 2026-03-04). Because several merged changes alter output formats, public types, or entry points, **`0.11.0` will be a breaking release**. Every retained breaking change must be explicitly documented in `CHANGELOG`, `README.md`, and release notes, while unintended regressions should be repaired in Phase 2 (after reaching 100% test coverage).
 
-| Python | Upstream status | Current project support |
+### Intentional breaking and behavioral changes to document for `0.11.0`
+
+| Change on `master` | Compatibility impact | Required `0.11.0` documentation / action |
 |---|---|---|
-| 3.10 | End-of-life since 2026-10-01 | Included |
-| 3.11 | Security maintenance | Included |
-| 3.12 | Security maintenance | Included |
-| 3.13 | Security maintenance | Included |
-| 3.14 | Bugfix maintenance | Included |
-| 3.15 | Stable; released 2026-10-09 | **Not included** |
-| 3.16 | Pre-release/feature development | Not included |
+| **`youtrack` format removed** (`_table_formats["youtrack"]`) | Intentional breaking change: YouTrack changed its upstream table markup format, making the legacy `youtrack` wiki format obsolete (`tablefmt="youtrack"` is no longer in `tabulate_formats`). | Already noted in `CHANGELOG`; explain in release notes that YouTrack changed its table format and recommend `github` / `pipe` Markdown tables instead. |
+| **`github` format aliased to `pipe`** (`_table_formats["github"] = _table_formats["pipe"]`) | `tablefmt="github"` now emits alignment colons (`\|:---\|---:\|`) instead of plain dashes (`\|---\|---\|`), and both `github` and `pipe` now backslash-escape literal `\|` characters. | Document both the separator-row change in `github` and backslash pipe-escaping in `github` and `pipe` (watch for callers that pre-escaped pipes). |
+| **Explicit `text-align: left` in `html`, `unsafehtml`, and `moinmoin`** (`ebd50a7`) | Left-aligned cells now emit ` style="text-align: left;"` in HTML and `<style="text-align: left;">` in `moinmoin` (previously omitted). | `CHANGELOG` currently mentions only HTML; update `CHANGELOG` to also document `moinmoin`. |
+| **`asciidoc` trailing whitespace stripped** (`3aa568c`) | Removes trailing spaces on `asciidoc` lines (fixes #408); snapshot tests expecting trailing spaces will differ. | Document under `asciidoc` output improvements in `CHANGELOG`. |
+| **Direct `Decimal` formatting** (`tabulate/__init__.py:1351-1352`) | `Decimal` values use `format(val, floatfmt)` directly rather than converting via `float(val)`, preserving exact precision. | Document exact `Decimal` formatting behavior and format-specifier expectations. |
+| **CLI moved to `tabulate.cli:_main` with new `--read` / `--headers` options** (`c327d6c`, `b47acc1`) | Console script entry point changed from `tabulate:_main` to `tabulate.cli:_main`; `--header` is deprecated in favor of `--headers` (`-1` kept); invalid `-f` or `-r` exits with code `3`. | Document `--header` deprecation, exit code `3`, and CSV/JSONL `--headers` syntax limitations (`,` and `:` in JSONL header mappings). |
+| **Build backend & optional dependency floor** (`6050bef`, `pyproject.toml:1-31`) | Build backend is now `flit_scm:buildapi` (`flit_core>=3.12`, `flit_scm`); `tabulate[widechars]` now requires `wcwidth>=0.6.0`. | Document downstream packager build-dependency change (`flit_core` + `flit_scm`) and `wcwidth>=0.6.0`. |
+| **Hard Python `>=3.10` import floor** (`2f7f69d`, `46c9fe3`) | Runtime PEP 604 union syntax (`rowfmt: DataRow \| Callable`) raises `TypeError` on Python <3.10 at import time (whereas `0.10.0` still ran on 3.9 despite metadata). | Document that Python `<3.10` can no longer import `tabulate`, and pin Ruff `target-version = "py310"` so future lint passes cannot raise the floor further. |
 
-### Recommendations
+### Unintended regressions in `v0.10.0..master` to repair or explicitly decide before `0.11.0`
 
-- Add Python 3.15 to the `pyproject.toml` classifiers, tox environment list and GitHub mapping, and the Actions matrix. Run the complete matrix before advertising support.
-- Keep Python 3.10 temporarily if backward compatibility is the priority, but document that it is upstream-EOL. If the project instead follows upstream-supported versions, raise the minimum to 3.11 in a deliberate release with a changelog entry and migration note; do not drop it silently.
-- Treat Python 3.16 as optional prerelease coverage until its release, rather than adding it as a supported classifier now.
-- **Do not merge PR #455 as-is.** [PR #455](https://github.com/astanin/python-tabulate/pull/455) adds 3.15, but also changes the lint Python version, removes the Ruff development dependency, and changes lint selection/ignores. Its description is empty and one `build (3.14)` check failed; the three 3.15 matrix jobs passed. Split the version update from lint-policy changes and rerun all checks. The failed job log could not be retrieved (HTTP 410), so its root cause remains unassessed.
-- Pin the intended Ruff version consistently, or upgrade Ruff in a separate maintenance PR with all resulting fixes reviewed. PR #546 mentions pinning Ruff but bundles it with an automatic-column-width feature; that maintenance change should be separated.
+1. **Post-padding `|` escaping misaligns `pipe` and `github` tables (`46c9fe3`, `e6a24aa`):** `_build_simple_row()` (`tabulate/__init__.py:2507-2524`) applies `rowfmt.escape_map` *after* column widths and padding are computed. Every escaped `|` adds one extra `\` character without reducing padding or widening other rows/headers, causing misaligned vertical bars (already visible in `test_regression.py:596-600`, where the separator line is 15 chars wide while header/data rows are 16 chars wide; related to open [issue #244](https://github.com/astanin/python-tabulate/issues/244) for `latex`). Escaping must happen before width calculation, or this regression must be fixed in Phase 2 before shipping `0.11.0`.
+2. **`DataRow` `namedtuple` compatibility break (`46c9fe3`):** Replacing `DataRow = namedtuple("DataRow", ["begin", "sep", "end"])` with a mutable 4-field `@dataclass` (`escape_map: dict = None`) broke 3-tuple unpacking (`begin, sep, end = fmt.datarow`), positional indexing (`fmt.datarow[0]`), `_replace()`, passing raw 3-tuples to `_build_simple_row()`, and hashability of `DataRow` and `TableFormat`. Subclassing `namedtuple("DataRow", ["begin", "sep", "end"])` with an optional `.escape_map` attribute attached in `__new__` (or explicitly documenting `DataRow` as a breaking API change if `@dataclass` is kept) should be addressed in Phase 2.
+3. **Top-level `tabulate._main` symbol removed (`b47acc1`):** Callers or stale entry-point wrappers importing `from tabulate import _main` now fail with `ImportError`. Re-exporting `_main` (or a thin wrapper) in `tabulate/__init__.py` preserves compatibility at near-zero cost; otherwise document its removal.
+4. **In-process CLI closes `sys.stdout` (`c327d6c`):** `with sys.stdout if outfile == "-" else open(outfile, "w") as out:` in `tabulate/cli.py:165` closes `sys.stdout` upon exiting the `with` block when `_main()` is called in-process with default stdout (`contextlib.nullcontext(sys.stdout)` avoids this).
 
-## 3. Coverage and acceptance policy
+## 3. Coverage and acceptance policy (Phase 1 priority)
 
-The requested rule—100% coverage before new features or behavior modifications—is not currently enforced or satisfied.
+Maintainer policy resolves any ordering ambiguity explicitly:
 
-### Recommended gate
+> **First, reach 100% test coverage, blocking any changes to uncovered LOC; then fix security issues and crashes; then update for recent Python versions.**
 
-1. Define whether 100% means line coverage, branch coverage, or both; whether it is per Python/OS job or aggregated; and how optional NumPy/pandas/`wcwidth` paths are handled.
-2. Add coverage-only tests on an isolated development/topic branch until the agreed global baseline reaches 100%. Do not exclude difficult modules merely to make the metric pass.
-3. Add a CI failure threshold such as `--cov-fail-under=100` only after the baseline and matrix semantics are agreed. Require 100% coverage of new and changed lines/branches for every subsequent PR.
-4. Keep coverage reports and required-check enforcement visible to contributors. The branch-protection API returned HTTP 403 during this review, so repository-level enforcement could not be confirmed; the listed `main-rules` ruleset is disabled.
+### Phase 1 execution plan
 
-There is a policy tension between “100% before behavior changes” and “security issues and crashes must be fixed.” The maintainer should decide it explicitly. A reasonable compromise is a narrow, reviewed security/crash hotfix exception requiring 100% coverage of the changed code and a full-suite run, while all features and non-urgent behavior changes wait for the global 100% baseline.
+1. **Start from `dev/more-test-coverage` (PR #421):** Rebase the maintainer's 5 commits on `dev/more-test-coverage` (`38c5029`) onto `master` (`268615a`).
+2. **Cover the remaining 25 statements and 23 partial branches without modifying uncovered production code:**
+   - Add targeted unit tests for sequence-valued `intfmt` (`tabulate/__init__.py:2352-2354`), non-iterable `tabular_data` `TypeError` paths (`1480-1481`, `1504-1505`), malformed dict-like inputs (`1496`), multi-level DataFrame `index.name` lists (`1488`), empty list-of-dicts headers (`1547`), `NumPy` multi-element `_bool()` `ValueError` (`1424-1425`), colored-float formatting `ValueError`/`TypeError` fallback (`1345-1346`), `_asciidoc_row` invalid arity (`305`), `_CustomTextWrap` `width <= 0` (`2806`) and `width < 1` (`2748`), `_build_row(rowfmt=None)` / `_build_line(linefmt=None)` (`2534`, `2584`), and older-`wcwidth` fallback (`1116`, via monkeypatching `wcwidth` without `.width`).
+   - Do **not** alter any uncovered lines of production code during Phase 1. Use `# pragma: no cover` only on genuinely unreachable import/entrypoint guards agreed by the maintainer.
+3. **Enforce `--cov-fail-under=100` in CI:** Once both statement and branch coverage hit 100% across the combined test suite (including `test_no_wcwidth.py`), add `--cov-fail-under=100` to CI so no subsequent Phase 2 or Phase 3 PR can drop below 100%.
 
-## 4. Backlog triage
+## 4. Backlog triage and strict PR compliance audit (Phase 2 priority)
 
-### Highest-priority correctness and security items
+### Mandatory PR acceptance gates
 
-| Priority | Item | Assessment and recommended action |
-|---|---|---|
-| P0 | [PR #498: OSC 8 catastrophic backtracking](https://github.com/astanin/python-tabulate/pull/498) | Confirmed locally; see the focused review below. Track it as a security issue, independently review the patch, and run CI/coverage before merging. |
-| P1 | [Issue #515: iterator rows with `headers="keys"`](https://github.com/astanin/python-tabulate/issues/515) | Reproduced `TypeError: object of type 'list_iterator' has no len()`. PRs #516 and #548 overlap; select the smallest compatible fix with a regression test. |
-| P1 | [Issue #434: tuple `rowalign`](https://github.com/astanin/python-tabulate/issues/434) | Reproduced `TypeError: can only concatenate tuple (not "list") to tuple`. PRs #436, #437, #447, #468, and #472 overlap; deduplicate before review. |
-| P1 | [Issue #428: `disable_numparse` with `maxcolwidths`](https://github.com/astanin/python-tabulate/issues/428) | Reproduced `ValueError` for `"80,443"`. Multiple PRs (#431, #471, #473, #506, and others) address overlapping paths; choose one coherent fix rather than stacking patches. |
-| P1 | [PR #533: edge-case crashes](https://github.com/astanin/python-tabulate/pull/533) | Reproduced `OverflowError` for a float mixed with `10**400` and `TypeError` for bytes with `intfmt`. The PR bundles four changes, including numeric-parsing behavior; split and review them independently. |
-| P1 | [Issue #508: grid rows dropped](https://github.com/astanin/python-tabulate/issues/508) and [issue #494: short headers drop columns](https://github.com/astanin/python-tabulate/issues/494) | Reported silent data loss; prioritize reproduction and regression coverage. PRs #509 and #504 are candidates for focused review, not automatic acceptance. |
-| P1 | [Issue #429: pandas `NA`](https://github.com/astanin/python-tabulate/issues/429) | The reporter records a crash with Python 3.11, pandas 3.0.3, and pyarrow 24.0.0. The exact reported construction also reproduced `TypeError: boolean value of NA is ambiguous` locally with pandas 3.1.2 and pyarrow 27.0.0. An alternative DataFrame construction rendered `nan`, so preserve the exact dtype/construction in the regression test and cover supported dependency versions. PRs #432 and #522 overlap; select one minimal fix. |
+Per maintainer policy, every external PR must pass **all** of the following checks before code review:
 
-Literal delimiter/escaping reports—including #499, #501, #552, and PRs #519, #524, #537, and #538—also deserve correctness review because they can split or corrupt rendered cells. They should be grouped by output format and assessed for markup-injection impact and backward-compatible escaping rules.
+1. **No unsolicited AI/agent contributions** and no changes altering project direction, vision, or unrelated lines.
+2. **Single-concern rule:** Any PR that simultaneously changes two or more unrelated things **must be rejected**.
+3. **Valid-issue rule:** Any fix PR that does not reference a valid issue **cannot be accepted**; the linked issue must provide a clear minimal reproduction case and the relevant commit/version reference so the problem is verified independently and alternative fixes can be considered.
+4. **100% coverage rule:** No changes to uncovered LOC; 100% line and branch coverage must be maintained.
 
-### Features and broad changes to defer
+### Audit of highest-priority security, crash, and correctness items
 
-Unless the maintainer explicitly approves roadmap demand, defer new features such as [matrix format #551](https://github.com/astanin/python-tabulate/pull/551), [automatic widths #546](https://github.com/astanin/python-tabulate/pull/546), [footer rows #514](https://github.com/astanin/python-tabulate/pull/514), [Polars/Pydantic support #512](https://github.com/astanin/python-tabulate/pull/512), [SQLite CLI input #511](https://github.com/astanin/python-tabulate/pull/511), and [Typst output #439](https://github.com/astanin/python-tabulate/pull/439). A linked issue is useful evidence, but is not by itself maintainer approval or evidence of broad demand.
+| Priority | Problem / valid issue | Verification status | Existing PR compliance audit & recommended action |
+|---|---|---|---|
+| **P0** | **OSC 8 ReDoS** (`tabulate/__init__.py:798`) | Confirmed: 96-byte payload hangs `tabulate()` (>2.5 s subprocess timeout). Line 798 is covered. | **[PR #498](https://github.com/astanin/python-tabulate/pull/498) cannot be accepted as-is** (cites only PRs #443/#495—**no valid issue**; rejects valid hyphenated/empty OSC 8 params; uses flaky `elapsed < 1.0` test; no CI checks). Competing PRs **#495** (multi-concern, no issue, **still vulnerable to ReDoS**), **#475** (swallows adjacent BEL links, **still vulnerable to ReDoS**), and **#443** (removes capture groups) must also be rejected. **Action:** Open a maintainer tracking issue and land a clean linear-time fix in Phase 2. |
+| **P1** | **[Issue #515](https://github.com/astanin/python-tabulate/issues/515): iterator rows with `headers="keys"`** | Confirmed `TypeError: object of type 'list_iterator' has no len()` at `tabulate/__init__.py:1573`. | PRs #516 and #548 both cite #515, but both come from multi-PR automated agent accounts (`thejedi433`, `OnlineBunker`). **Action:** Prefer a minimal 2-line maintainer fix + regression test referencing #515 in Phase 2. |
+| **P1** | **[Issue #434](https://github.com/astanin/python-tabulate/issues/434): tuple `rowalign`** | Confirmed `TypeError: can only concatenate tuple (not "list") to tuple` in `_expand_iterable`. | **Reject #447** (`patchpilot/*` bot branch, no issue linked in body, no tests), **#437** (no tests), and **#468** (hallucinates unrelated [issue #440](https://github.com/astanin/python-tabulate/issues/440) *"Empty line handling fix"* instead of #434). PRs #436 and #472 cite #434; verify provenance or write a 1-line maintainer fix (`list(original)`). |
+| **P1** | **[Issue #428](https://github.com/astanin/python-tabulate/issues/428) / [#448](https://github.com/astanin/python-tabulate/issues/448): `disable_numparse` with `maxcolwidths`** | Confirmed `ValueError: invalid literal for int() with base 10: '80,443'` (`numparse` passed positionally into `has_invisible` of `_type`). | **Reject #420** (no linked issue). Multiple overlapping AI/external PRs (#431, #449, #471, #473, #506) touch the same lines in `_wrap_text_to_colwidths`; write or select one minimal single-purpose fix referencing #428/#448 after Phase 1. |
+| **P1** | **[Issue #429](https://github.com/astanin/python-tabulate/issues/429): pandas `NA` (`float32[pyarrow]`) with `maxcolwidths`** | Confirmed `TypeError: boolean value of NA is ambiguous` on pandas 3.1.2 + pyarrow 27.0.0. | **Reject #432** (explicitly self-described as prepared by an AI agent); #522 duplicates #432. **Action:** Land a minimal maintainer fix + regression test preserving the exact `float32[pyarrow]` DataFrame construction in Phase 2. |
+| **P1** | **[Issue #508](https://github.com/astanin/python-tabulate/issues/508): grid formats silently drop rows across multiple `SEPARATING_LINE`s** | Confirmed silent data loss: `[['A'], SEPARATING_LINE, ['B'], SEPARATING_LINE, ['C'], ['D']]` drops `'C'` in `grid`. | PR #509 cites #508 (from multi-PR account `OnlineBunker`). **Action:** Land a focused fix + regression test referencing #508 in Phase 2. |
+| **P1** | **[Issue #494](https://github.com/astanin/python-tabulate/issues/494): short `headers` silently drop trailing columns in ragged tables** | Confirmed silent data loss: `tabulate([['a'], ['b', 'KEEP']], headers=['tail'])` drops `'KEEP'`. | Issue #494 solicits a $50 payment; PR #504 cites #494. **Action:** Decline paid/bounty terms per policy and land a clean maintainer fix + regression test referencing #494 in Phase 2. |
+| **P1** | **Edge-case crashes surfaced in [PR #533](https://github.com/astanin/python-tabulate/pull/533)** | Confirmed 3 crashes on `master`: `[1.5]` + `[10**400]` (`OverflowError`), `[[b"123"]]` + `intfmt=","` (`TypeError`), and `bytes` cell next to ANSI string (`TypeError`, touches uncovered lines `1345-1346`). | **Reject PR #533** under **both** rules: it bundles **four** unrelated changes (three crash fixes plus changing `_isnumber` semantics for `"+inf"`/`"+Infinity"`) and **refers to no valid issue**. **Action:** File separate valid issues for the reproducible crashes and fix them atomically after Phase 1 covers lines `1345-1346`. |
+| **P1** | **Post-padding escaping misaligns `pipe`, `github`, and `latex` ([issue #244](https://github.com/astanin/python-tabulate/issues/244))** | Confirmed on `master`: `e6a24aa` extended #244's post-padding width bug to `pipe` and `github` (backslash-escaping `\|` after padding adds 1 char to row width). | [PR #445](https://github.com/astanin/python-tabulate/pull/445) references valid issue #244; evaluate or write a minimal maintainer fix before `0.11.0` so `github`/`pipe` tables align properly. |
 
-Performance PRs #435, #518, #543, and #547 need representative benchmarks, behavior-equivalence tests, and the coverage gate. Broad CLI robustness PR #544 also bundles several independent behavior changes and should be split.
+### PRs to reject immediately under policy
+
+- **Multi-concern / bundled PRs (must be rejected):** [PR #455](https://github.com/astanin/python-tabulate/pull/455) (Python 3.15 + lint Python bump + Ruff config/dependency removal; also no linked issue and failing `lint` CI), [PR #495](https://github.com/astanin/python-tabulate/pull/495) (BEL terminator + param regex; no issue, leaves ReDoS), [PR #533](https://github.com/astanin/python-tabulate/pull/533) (4 bundled changes, no issue), [PR #544](https://github.com/astanin/python-tabulate/pull/544) (bundled CLI overhaul + `showindex` separating-line fix, no issue), [PR #546](https://github.com/astanin/python-tabulate/pull/546) (auto-column-width feature bundled with Ruff version pinning).
+- **Linter / style-churn sweeps touching unrelated lines:** [PR #423](https://github.com/astanin/python-tabulate/pull/423), [PR #454](https://github.com/astanin/python-tabulate/pull/454).
+- **Unapproved new features and broad hot-path rewrites:** [Typst #439](https://github.com/astanin/python-tabulate/pull/439), [SQLite CLI #511](https://github.com/astanin/python-tabulate/pull/511), [Polars/Pydantic #512](https://github.com/astanin/python-tabulate/pull/512), [callable floatfmt #513](https://github.com/astanin/python-tabulate/pull/513), [footer rows #514](https://github.com/astanin/python-tabulate/pull/514), [auto widths #546](https://github.com/astanin/python-tabulate/pull/546), [matrix format #551](https://github.com/astanin/python-tabulate/pull/551), and broad performance rewrites (#435, #518, #543, #547).
+
+Literal delimiter/escaping reports (#499, #501, #552) should be evaluated conservatively by format after Phase 1 and Phase 2 crashes are resolved, ensuring any escaping rule does not silently break backward compatibility or column width calculations.
 
 ## 5. Focused review: PR #498 OSC 8 ReDoS
 
-**Verdict: confirmed security problem; promising fix direction, but request changes before merge.**
+**Verdict: confirmed security/availability defect; reject PR #498 under the valid-issue rule and land a cleaner maintainer fix under a tracked issue in Phase 2.**
 
 ### Problem and reachability
 
@@ -127,17 +142,11 @@ At `tabulate/__init__.py:788-807`, the baseline OSC 8 parameter fragment is:
 (\w+=\w+:?)*
 ```
 
-It permits adjacent `key=value` pairs without the specified colon separator. A run of word characters can be partitioned between adjacent repetitions in many ways. When the rest of the OSC 8 sequence is unterminated, Python's backtracking regex engine can take exponential time.
-
-The expression is compiled for both strings and bytes at lines 806-807. It is used by `_strip_ansi()` at lines 1091-1094, by the whole-table ANSI search at line 2325, and by wrapping code at lines 2719 and 2770-2775. Consequently, an attacker-controlled header or cell can reach the expensive search during ordinary `tabulate()` calls; this is not limited to a rarely used helper.
-
-The contributor classifies the issue as CWE-1333. Independently, the observed behavior is an algorithmic-complexity denial of service.
+Because `:?` is optional inside a repeated group, an unterminated sequence such as `"\x1b]8;a=" + "aaaa=" * N` permits exponentially many partitions across repetitions. The pattern is compiled for both `str` and `bytes` (`lines 806-807`) and reached during ordinary `tabulate()` calls via `_strip_ansi()` (`lines 1091-1094`), whole-table ANSI detection (`line 2325`), and `_CustomTextWrap` (`lines 2719, 2770-2775`). Note that line 798 and `_strip_ansi()` are already covered by existing tests, though Phase 1 global 100% coverage still runs first per maintainer policy.
 
 ### Severity
 
-**High availability risk when untrusted table content is processed; not a universal critical rating.** A small input can occupy a CPU worker, and repeated requests could exhaust a service. There is no evidence in the reviewed material of confidentiality impact, integrity impact, or code execution. Applications using only trusted local data have lower exposure, so a single CVSS score should not be assigned without deployment context.
-
-Local baseline measurements on Python 3.12.16 showed rapid growth (timing is illustrative, not a portable benchmark):
+**High availability risk when untrusted table content is formatted** (CWE-1333 algorithmic-complexity DoS; no confidentiality, integrity, or code-execution impact). Local Python 3.12.16 baseline measurements:
 
 | Payload | Bytes | Result inside `tabulate()` |
 |---|---:|---:|
@@ -146,87 +155,91 @@ Local baseline measurements on Python 3.12.16 showed rapid growth (timing is ill
 | same, 10 repetitions | 57 | 0.0172 s |
 | same, 12 repetitions | 67 | 0.1346 s |
 | same, 14 repetitions | 77 | 1.2178 s |
-| same, 18 repetitions | 96 | Exceeded a 5 s subprocess timeout |
+| same, 18 repetitions | 96 | Exceeded subprocess timeout (>2.5 s / >5 s) |
 
-### Proposed fix
+### Review of PR #498 and technical recommendation
 
-[PR #498](https://github.com/astanin/python-tabulate/pull/498) changes the fragment to:
+[PR #498](https://github.com/astanin/python-tabulate/pull/498) proposes `(\w+=\w+(?::\w+=\w+)*:?)?`. While that eliminates the missing-colon ambiguity:
 
-```diff
--(\w+=\w+:?)*
-+(\w+=\w+(?::\w+=\w+)*:?)?
-```
+1. **Policy disqualifier:** PR #498 does **not** reference a valid issue (only PRs #443 and #495) and has zero CI checks or reviews.
+2. **Overly restrictive parameter alphabet:** `\w+=\w+` rejects valid, widely emitted OSC 8 parameters containing hyphens, dots, or empty values (e.g., `id=gcc-warning-1` from GCC/Clang/Rich/systemd, or `id=`). Replacing the parameter submatch with a bounded non-backtracking character class such as `([^\x1b;\x07]*)` (or printable ASCII excluding `;`) runs in guaranteed linear time with zero nested quantifiers, preserves all 4 capture group numbers (`group(1)` full sequence, `group(2)` params, `group(3)` URI, `group(4)` link text), and handles real-world OSC 8 parameters without backtracking.
+3. **Capture-group & malformed-input semantics:** Moving from `(...)*` to a single group changes `group(2)` from "last `k=v` pair" to "full params string" (internal code only uses `group(1)` and `group(4)`), and stops stripping malformed colon-less adjacent pairs (`id=docsfoo=bar`). Both behaviors should be locked down with explicit unit tests on `str` and `bytes`.
+4. **Test design:** Replace `assert elapsed < 1.0` (`time.perf_counter()`) with deterministic regex/output assertions across empty, single, multi-param, hyphenated, trailing-colon, malformed, `str`, and `bytes` inputs, paired with a generous subprocess timeout (`e.g., 2–5 s` on an `N >= 24` payload that would otherwise take hours).
 
-The new expression requires colons between parameter pairs, keeps the parameter group optional, and uses a non-capturing inner repetition. In an in-memory comparison of the old and new compiled patterns, the tested no-colon, colon, and long-word attack inputs completed quickly with the new pattern, including 500 kB inputs. This is a sanity check, not a proof that every possible input is linear-time.
+## 6. Python-version and tooling update (Phase 3 priority)
 
-Valid no-parameter, one-parameter, multi-parameter, and trailing-colon examples matched under both patterns and produced the same visible link text in the probe. Valid string and byte examples also matched under the proposed pattern.
+Per [PEP 790](https://peps.python.org/pep-0790/) and the [Python developer guide](https://devguide.python.org/versions/):
 
-### Compatibility findings
-
-1. **Capture numbering is unchanged, but capture semantics are not identical.** For `id=docs:foo=bar`, the old repeated capturing group reports group 2 as `foo=bar` (the last repetition), while the new group reports `id=docs:foo=bar` (the complete parameter string). Internal callers inspected here use group 1 or group 4, so no internal break was demonstrated; nevertheless, the PR statement that capture groups are “unchanged” needs qualification and a regression test or an explicit compatibility decision.
-2. **Previously accepted malformed input changes behavior.** For adjacent pairs without a colon (`id=docsfoo=bar`), the old pattern matched and stripped the link, while the proposed pattern did not match. This may be correct because the source comment and OSC 8 syntax call for colon-separated pairs, but it is a behavior change and should be documented and tested rather than described as fully backward-compatible.
-3. **This is not a complete OSC 8 repair.** BEL terminators, punctuation in parameters, independent hyperlink sequences, and wrapping are addressed by overlapping PRs #443, #462, #475, #495, and #541. The selected final patch must preserve the ReDoS fix when those changes are combined.
-
-### Test and process review
-
-- The added test asserts `elapsed < 1.0` using `time.perf_counter()`. That is vulnerable to slow or loaded CI workers and covers only one payload. Prefer a portable subprocess timeout or a separately identified security benchmark, plus deterministic correctness assertions.
-- Add cases for no parameters, one and multiple parameters, trailing colons, malformed/no-colon input, strings and bytes, and preservation of visible output. Explicitly assert the intended group-2 behavior if it matters to compatibility.
-- The PR is based on the reviewed `master` commit and is mergeable, but GitHub reported **no checks, no reviews, and no linked issue**. Mergeability is not validation. Require the full supported Python/OS matrix, lint, coverage, and an independent security review.
-- If the project adopts an issue-first contribution rule, document a security-reporting exception or create/link the appropriate security issue rather than bypassing governance silently.
-
-## 6. Branching policy
-
-No written branching policy was found. The default branch is `master`, and every open PR in the snapshot targets it.
-
-| Branch | Tip commit | Committer timestamp (UTC) | Interpretation |
+| Python | Upstream status (2026-12) | Current `master` | Target after Phase 3 |
 |---|---|---|---|
-| `dev/more-test-coverage` | `38c5029` | 2026-03-11 08:45:25 | Newest branch-tip timestamp; head of open PR #421 |
-| `master` | `268615a` | 2026-03-11 08:42:59 | Default branch |
-| `dev/jsonl` | `5313627` | 2026-03-10 10:44:32 | Merged JSONL/CSV work |
-| `dev-ci-github-actions` | `1de0982` | 2024-10-08 10:08:25 | Old CI work |
+| 3.10 | End-of-life since 2026-10-01 | Included | **Keep supported** (backward compatibility) |
+| 3.11 | Security maintenance | Included | Included |
+| 3.12 | Security maintenance | Included | Included |
+| 3.13 | Security maintenance | Included | Included |
+| 3.14 | Bugfix maintenance | Included | Included |
+| 3.15 | Stable (released 2026-10-09) | **Not included** | **Add in Phase 3** |
+| 3.16 | Pre-release / development | Not included | Optional prerelease CI only |
 
-Thus `dev/more-test-coverage` is newest **by branch-tip commit timestamp**, but PR #421's December 4 update was PR activity, not a newer commit. It should not be treated as a general-purpose integration branch without reviewing its diff.
+### Recommendations
 
-### Recommended policy
+- **Execute after Phase 1 (100% coverage) and Phase 2 (security/crashes).**
+- **Keep Python 3.10 supported** (`requires-python = ">=3.10"`): `tabulate` has zero mandatory runtime dependencies, so keeping 3.10 preserves backward compatibility at minimal cost. Set `target-version = "py310"` under `[tool.ruff]` and avoid `pyupgrade` sweeps that introduce newer syntax.
+- **Add Python 3.15 cleanly in a dedicated single-purpose PR** updating `pyproject.toml` classifiers, `tox.ini` (`envlist`, `[gh]`, `py315`/`py315-extra`), and `.github/workflows/tabulate.yml`.
+- **Reject PR #455 (root cause verified):** Inspection of PR #455's check metadata and diff confirmed that its failed `build (3.14)` check was the **`lint` workflow**, not `pytest`. Based on an older commit, PR #455 silently reverted `"B"` and `"C4"` from `[tool.ruff.lint]`, deleted `"ruff>=0.15.4"` from `pyproject.toml`, and removed `"E721"` from `ignore` (clashing with `type(x) is ...` checks in `tabulate/__init__.py`) while `tox -e lint` ran unpinned `ruff`. Because it bundles unrelated lint/dependency edits with Python 3.15 and lacks a linked issue, it must be rejected.
+- **Pin Ruff `==0.15.4` consistently** across `.pre-commit-config.yaml`, `pyproject.toml`, and `tox.ini` in a standalone tooling PR (rejecting PR #546, which bundles Ruff pinning with an auto-width feature).
 
-- Use a maintainer-owned `dev` integration branch, or fresh isolated `dev/<topic>`/review branches with PRs against that integration branch. Merge to `master` only through the agreed release process.
-- Require a focused diff, linked issue or documented security exception, tests, documentation where applicable, CI, and coverage review before merging.
-- Do not build unrelated work on PR #421's branch or modify an existing contributor's PR without coordination.
-- Do not infer that `master` is unprotected: the protection query was inaccessible (HTTP 403), and the visible ruleset is disabled.
+## 7. Branching policy
 
-## 7. AI and contribution policy
+| Branch | Tip commit | Author & timestamp (UTC) | Verified status |
+|---|---|---|---|
+| `vibe/dev-review-c5e2cc` | `1683dca`+ | Maintainer review (2026-12-29) | Draft PR #553 holding this review report only |
+| `dev/more-test-coverage` | `38c5029` | Sergey Astanin (2026-03-11 08:45:25) | **Maintainer-owned** coverage branch (PR #421); reaches 96% coverage |
+| `master` | `268615a` | Sergey Astanin (2026-03-11 08:42:59) | Default branch (58 commits ahead of `v0.10.0`) |
+| `dev/jsonl` | `5313627` | Sergey Astanin (2026-03-10 10:44:32) | Already merged into `master` via PR #419 (can be deleted) |
+| `dev-ci-github-actions` | `1de0982` | Maintainer (2024-10-08 10:08:25) | Stale CI branch (can be archived/deleted after inspection) |
 
-### What exists now
+### Recommended branching model
 
-There is no explicit AI-contribution policy in the repository or the owner's `.github` repository. The README's general contribution request is the only relevant written guidance found. There is also no documented policy on unsolicited PRs, paid contributions, or changes that conflict with project vision/roadmap.
+- **Rebase and finish `dev/more-test-coverage` (PR #421) for Phase 1**, as it is already maintainer-authored (`astanin`) and contains clean, coverage-only work.
+- Use short-lived `dev/<topic>` branches (or a maintainer-owned `dev` integration branch) for Phase 2 and Phase 3 changes, merging to `master` only when CI, lint, and `--cov-fail-under=100` pass.
+- Enable and configure the currently disabled `main-rules` GitHub ruleset on `master` to require passing status checks (`pytest` matrix, `lint`, and 100% coverage) and block accidental force-pushes.
 
-A textual search of open issue/PR bodies and issue comments found AI/agent-related references in **7 issues and 29 PRs**. Examples include [issue #428](https://github.com/astanin/python-tabulate/issues/428) (“generated with AI”), [issue #460](https://github.com/astanin/python-tabulate/issues/460) (Codex assistance), [PR #432](https://github.com/astanin/python-tabulate/pull/432) (prepared by an AI agent), and [issue #508](https://github.com/astanin/python-tabulate/issues/508) (AI-assisted investigation). GitHub open-issue/PR searches returned no Claude matches. These searches do not establish authorship, cover every review comment or closed item, or justify rejecting a contribution solely because AI was used.
+## 8. Contribution and AI governance
 
-[Issue #494](https://github.com/astanin/python-tabulate/issues/494) also asks whether the maintainer would pay $50 for a fix, demonstrating why compensation/commercial contributions need an explicit policy.
+### Evidence from the current backlog
 
-### Recommended policy to consider
+No `CONTRIBUTING.md`, `SECURITY.md`, or PR template currently exists. While a keyword search of open threads matches explicit AI mentions in 7 issues and 29 PRs, an audit of **branch names, commit timestamps, and submission bursts** across all 100 open PRs targeting `master` shows a much larger automated wave: roughly **65–75+ open PRs** exhibit automated agent/benchmark-farming signatures (`batch21-tabulate-245`, `big20-20261123-bde6-*`, `codex/*`, `patchpilot/*`, `cook/*`, date-stamped branches like `*-20261027` / `*-20261123`, hallucinated issue numbers such as PR #468 citing #440, and 3–4 simultaneous PRs per new account). [Issue #494](https://github.com/astanin/python-tabulate/issues/494) also solicits a $50 bounty for a bug fix.
 
-1. **Issue-first for ordinary changes:** require an issue or maintainer approval before unsolicited feature/refactor PRs. Always welcome reproducible security and crash reports, with a documented expedited path.
-2. **AI disclosure and human accountability:** require contributors to disclose material AI assistance and identify the human who reviewed, tested, and takes responsibility for the diff. Decide explicitly whether agent names/co-authors and particular tools (including Claude) are permitted; do not rely on detection or attribution alone.
-3. **Provenance and license:** require contributors to confirm they have the right to submit the code and that generated material does not introduce unknown license or confidentiality obligations.
-4. **Roadmap control:** require maintainer approval for new formats, dependencies, public API changes, and broad refactors. Small, compatible security/crash fixes take precedence over vocal feature requests.
-5. **Compensation:** state whether paid/bounty/commercial contributions are accepted and how they are reviewed; apply the rule consistently and prospectively.
-6. **Publish the rules:** add `CONTRIBUTING.md`, a PR template, and `SECURITY.md`, then link them from the README. These are proposed rules, not restrictions that currently exist.
+### Mandatory contribution rules to publish (`CONTRIBUTING.md`, PR template, `SECURITY.md`)
 
-## 8. Prioritized action plan
+1. **No unsolicited AI contributions:** Unsolicited AI/agent-generated PRs and automated benchmark/farming submissions are not accepted and will be closed without review.
+2. **Valid issue required for all PRs:** Fix PRs that do not reference a valid issue cannot be accepted. Every bug issue must include a clear minimal reproduction case and the relevant commit/version reference so the defect can be verified independently and alternative fixes can be considered before choosing an implementation. Feature or refactoring PRs additionally require explicit maintainer sign-off on the issue *before* a PR is opened. (Document a private reporting path in `SECURITY.md` via GitHub Private Vulnerability Reporting, after which a tracking issue with a verified repro and commit reference is recorded for the fix.)
+3. **Strict single-concern & minimal-diff rule:** Contributions that simultaneously change two or more unrelated things, reformat unrelated code lines, or alter linter/CI configuration alongside functional changes will be rejected.
+4. **100% test coverage gate:** No changes to uncovered lines of code are permitted. Every PR must maintain 100% statement and branch coverage and include focused regression tests.
+5. **Conservative scope & no unsolicited bounties:** `tabulate` prioritizes stability, backward compatibility, and support across Python versions over new table formats or third-party integrations. Unsolicited paid/bounty proposals are not accepted.
 
-1. **Governance and measurement first:** agree on the development-branch model, contribution/AI/paid-contribution rules, and the exact 100% coverage definition.
-2. **Security hotfix:** independently validate and land a minimal ReDoS fix for #498 on an isolated development branch, with robust string/byte regressions, full CI, and explicit compatibility decisions.
-3. **Crash and data-loss fixes:** reproduce and deduplicate #515, #434, #428, #429, #533, #508, and #494; prefer small backward-compatible patches with regression tests over bundled rewrites.
-4. **Maintenance update:** add Python 3.15 and make Ruff reproducible in separate reviewable PRs; decide Python 3.10 support explicitly.
-5. **Coverage completion:** reach the agreed global 100% baseline before accepting features or non-urgent behavior changes.
-6. **Backlog cleanup:** consolidate duplicate PRs, defer low-demand features and broad performance work, and record maintainer decisions so contributors receive consistent answers.
+## 9. Prioritized action plan
 
-## Independent reviewer checklist
+1. **Publish governance & clean up non-compliant PRs:**
+   - Add `CONTRIBUTING.md`, `.github/pull_request_template.md`, and `SECURITY.md` codifying the rules above, and enable the `main-rules` ruleset on `master`.
+   - Bulk-close PRs that violate the single-concern rule (#455, #495, #533, #544, #546), lack a valid issue (#420, #447, #468, #498, #533, #544), come from unsolicited AI agent bursts, or add unapproved features/rewrites.
+   - Delete merged/stale remote branches (`dev/jsonl`, and `dev-ci-github-actions` once verified unneeded) and close Draft PR #553 once this report has served its purpose (do not merge internal triage notes into `master`).
+2. **Phase 1 — Reach 100% test coverage (blocking uncovered LOC modifications):**
+   - Pin Ruff `==0.15.4` consistently in `tox.ini`, `pyproject.toml`, and `.pre-commit-config.yaml` (with `target-version = "py310"`).
+   - Rebase `dev/more-test-coverage` (PR #421) onto `master`, write tests for the remaining 25 uncovered statements and 23 partial branches in `tabulate/__init__.py` without modifying uncovered logic, merge to `master`, and enforce `--cov-fail-under=100` in CI.
+3. **Phase 2 — Fix security issues, crashes, silent data loss, and `0.11.0` regressions:**
+   - Open a valid tracking issue for OSC 8 ReDoS and land a linear-time fix (e.g., `([^\x1b;\x07]*)` params) with `str`/`bytes` correctness tests and a subprocess timeout regression test.
+   - Land atomic, single-issue fixes with regression tests for #515, #434, #428/#448, #429, #508, #494, and separately filed issues for the three verified #533 crash cases.
+   - Fix `0.11.0` regressions before release: pre-padding character escaping for `pipe`/`github`/`latex` (#244), `DataRow` tuple/hashability backward compatibility (or explicit breaking-change documentation), `tabulate._main` re-export, and `cli.py` `sys.stdout` context handling.
+4. **Phase 3 — Update for recent Python versions:**
+   - Add Python 3.15 to `pyproject.toml`, `tox.ini`, and `.github/workflows/tabulate.yml` while keeping Python 3.10–3.14 green across Linux, Windows, and macOS.
+5. **Phase 4 — Document `0.11.0` breaking changes & release:**
+   - Audit and complete `CHANGELOG` and `README.md` (including `youtrack` removal, `github` → `pipe` alias + `\|` escaping, `html`/`unsafehtml`/`moinmoin` `text-align: left`, `Decimal` formatting, CLI `--headers` / exit code `3` / entry point, `flit_scm` build backend, `wcwidth>=0.6.0`, and Python `>=3.10` import floor; plus updating stale `README.md:1257-1271` contributor commands) before tagging `v0.11.0`.
 
-- Repeat the local pytest/coverage command and compare the dependency versions and Codecov aggregation before relying on the percentage.
-- Reproduce the #498 payload with a subprocess timeout; test the actual PR head, not only the in-memory pattern comparison used for this report.
-- Decide whether no-colon OSC 8 input and group-2 capture semantics are compatibility requirements.
-- Inspect the actual PR #498 CI runs and the failed PR #455 job; this review could not retrieve the latter's log.
-- Confirm branch protection and required checks directly with a repository administrator.
-- Treat AI-search counts as textual evidence only, and make the proposed governance rules an explicit maintainer decision.
+## Independent verification summary
+
+- **Coverage & Ruff verified:** Reproduced `master` (382 passed, 1 skipped, 92% branch-aware coverage) and verified `dev/more-test-coverage` (404 passed, 1 skipped, 96% branch-aware coverage, 25 missed statements); confirmed Ruff `0.15.4` passes cleanly.
+- **OSC 8 ReDoS & P1 crashes verified:** Reproduced the 96-byte OSC 8 timeout via subprocess, verified all cited P1 crashes and data-loss bugs (#515, #434, #428, #429, #508, #494, #533), and identified competing OSC 8 PR flaws (#443, #475, #495).
+- **PR #455 failure & PR compliance verified:** Confirmed PR #455 failed in the `lint` workflow due to reverting `[tool.ruff.lint]` rules (`E721`, `B`, `C4`) and `ruff>=0.15.4`; audited candidate PRs for missing/invalid issue references and multi-concern bundling.
+- **`v0.10.0..master` diff audited:** Inventoried all 58 unreleased commits for `0.11.0` breaking changes and caught the post-padding `|` escaping misalignment, `DataRow` tuple break, `tabulate._main` removal, `moinmoin` changelog omission, and `cli.py` `sys.stdout` close bug.
+- **Remaining administrator action:** Confirm and enable branch protection / the `main-rules` ruleset (`2009736`) directly in GitHub repository settings once the 100% coverage check is active.
