@@ -5,7 +5,7 @@
 **Do not open a public issue for security vulnerabilities.**
 
 Use [GitHub Private Vulnerability Reporting](https://github.com/astanin/python-tabulate/security/advisories/new)
-or email the maintainer at Name.Surname@gmail.com.
+or email the maintainer at s.astanin@gmail.com.
 
 ## What to Include
 
