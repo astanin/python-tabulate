@@ -2934,12 +2934,24 @@ def test_markup_escaping_preserves_protected_spans(tablefmt, value):
 @mark.parametrize(
     ("tablefmt", "value", "expected"),
     [
+        ("jira", "[Atlassian|https://atlassian.com]", "[Atlassian|https://atlassian.com]"),
+        ("jira", "!image.jpg|thumbnail!", "!image.jpg|thumbnail!"),
         (
             "jira",
-            "[Atlassian|https://atlassian.com]",
-            "[Atlassian&#124;https://atlassian.com]",
+            "x | [T|https://a.com] | y",
+            "x &#124; [T|https://a.com] &#124; y",
         ),
-        ("jira", "!image.jpg|thumbnail!", "!image.jpg&#124;thumbnail!"),
+        (
+            "jira",
+            "[one|https://a.com] | [two|https://b.com]",
+            "[one|https://a.com] &#124; [two|https://b.com]",
+        ),
+        ("jira", "[T|https://a.com|tip]", "[T|https://a.com|tip]"),
+        ("jira", "[f|^a.pdf]", "[f|^a.pdf]"),
+        ("jira", "if [ -f a || -f b ]", "if [ -f a &#124;&#124; -f b ]"),
+        ("jira", "Hi! a | b!", "Hi! a &#124; b!"),
+        ("jira", "x!=a|b!=c", "x!=a&#124;b!=c"),
+        ("jira", "[a|b]", "[a&#124;b]"),
         (
             "asciidoc",
             "https://example.com[Example | site]",
@@ -2953,11 +2965,35 @@ def test_markup_escaping_preserves_protected_spans(tablefmt, value):
     ],
 )
 def test_jira_and_asciidoc_escaping_preserves_markup(tablefmt, value, expected):
-    "Regression: escaping preserves Jira and AsciiDoc markup (issue #588)"
+    "Regression: Jira and AsciiDoc pipe escaping preserves valid markup (issue #588)"
     data_result = tabulate([[value]], tablefmt=tablefmt)
     header_result = tabulate([["x"]], headers=[value], tablefmt=tablefmt)
     assert expected in data_result
     assert expected in header_result
+
+
+def test_jira_unclosed_markup_complete_quickly():
+    "Regression: unclosed Jira markup does not cause quadratic escaping"
+    import os
+    import subprocess
+    import sys
+
+    payload = "\n".join(("[a|" * 32000, "!a.b|" * 20000))
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = (
+        "import sys, tabulate; payloads = sys.stdin.read().splitlines(); "
+        "[tabulate.tabulate([[p]], tablefmt='jira') for p in payloads]; print('OK')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        input=payload,
+        capture_output=True,
+        text=True,
+        timeout=5,
+        cwd=repo_root,
+    )
+    assert result.returncode == 0, f"subprocess failed: {result.stderr}"
+    assert "OK" in result.stdout
 
 
 def test_mediawiki_escapes_only_outer_pipes_around_nested_spans():

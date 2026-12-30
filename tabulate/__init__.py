@@ -340,6 +340,10 @@ _latex_row = DataRow("", "&", "\\\\", LATEX_ESCAPE_RULES)
 
 GITHUB_ESCAPE_RULES = {r"|": r"\|"}
 
+_JIRA_MARKUP = re.compile(
+    r"(\[[^\[\]|\n]*\|(?:[A-Za-z][A-Za-z0-9+.-]*:|[#^~/])[^\[\]|\n]*(?:\|[^\[\]|\n]*)?\]"
+    r"|![^\s!|]+\.[A-Za-z0-9]+\|[^!|\n]+!)"
+)
 _WIKI_BRACKETS = re.compile(r"\[\[|\]\]|\{\{|\}\}")
 _WIKI_OPENERS = {"]]": "[[", "}}": "{{"}
 _TEXTILE_CODE_SPANS = re.compile(r"((?<!\w)@[^@]*@)")
@@ -412,8 +416,12 @@ def _escape_unescaped_pipes(text, replacement):
     return "".join(parts)
 
 
-def _escape_jira(text):
+def _escape_jira_text(text):
     return _escape_unescaped_pipes(text, "&#124;")
+
+
+def _escape_jira(text):
+    return _escape_outside_spans(text, _JIRA_MARKUP, _escape_jira_text)
 
 
 def _escape_asciidoc(text):

@@ -18,9 +18,11 @@
   MediaWiki cell attributes in data, such as `style="color:red"| text`, no longer work because the pipe is escaped.
   Use the MediaWiki magic word `{{!}}` in place of the pipe.
   `jira` now writes an unescaped literal `|` in cells and headers as `&#124;` (#588).
-  Jira links, images, and other markup retain their structure.
+  Valid Jira links and images keep their pipes.
+  Pipes in other Jira markup, including macro parameters, are escaped.
   `asciidoc` now writes an unescaped literal `|` in cells and headers as `\|` (#588).
-  AsciiDoc links and other inline markup retain their structure.
+  AsciiDoc pipes in links are also escaped, because AsciiDoc requires it.
+  Other AsciiDoc inline markup retains its structure.
   Existing backslash-escaped pipes in both formats are preserved.
   HTML (`html`, `unsafehtml`) and `moinmoin` formats now always emit
   `style="text-align: left;"` on left-aligned cells (previously omitted).
