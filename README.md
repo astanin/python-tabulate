@@ -25,9 +25,9 @@ To install the Python library and the command line utility, run:
 pip install tabulate
 ```
 
-The command line utility is installed as `tabulate` on Linux and as
-`tabulate.exe` on Windows. The script directory depends on your Python
-environment.
+The command line utility is installed as `tabulate` on Linux and macOS,
+and as `tabulate.exe` on Windows. The script directory depends on your
+Python environment.
 
 To install both components for the current user, run:
 
@@ -1204,6 +1204,7 @@ and maintain 100% test coverage.
 The main project files are:
 
 -   `tabulate/__init__.py`: library implementation.
+-   `tabulate/__main__.py`: module entry point for `python -m tabulate`.
 -   `tabulate/cli.py`: command-line utility.
 -   `test/`: test suite.
 -   `pyproject.toml`: package metadata, dependencies, and tool configuration.
