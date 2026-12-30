@@ -86,7 +86,13 @@
   pipe/github/latex column misalignment from post-width escaping
   (#244, #241). Fix OverflowError with very large integers (#565).
   Fix TypeError with bytes cells and intfmt (#566). Fix TypeError
-  with bytes cell next to ANSI string (#571).
+  with bytes cell next to ANSI string (#571). Fix `_format()` int
+  branch to preserve all preceding ANSI codes when formatting
+  colored integers (previously only the last code was kept,
+  dropping e.g. background colors) (#600). `intfmt` now also
+  applies to colored negative numbers, numbers with combined codes
+  (e.g. `\x1b[1;31m`), numbers inside OSC 8 links, and colored
+  numbers with a plus sign or spaces.
 - 0.10.0: Add support for Python 3.11, 3.12, 3.13, 3.14.
   Drop support for Python 3.7, 3.8, 3.9.
   PRESERVE_STERILITY global is replaced with preserve_sterility function argument.

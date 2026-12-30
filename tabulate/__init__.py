@@ -1439,6 +1439,22 @@ def _column_type(strings, has_invisible=True, numparse=True):
     return reduce(_more_generic, types, bool)
 
 
+def _replace_visible(val, raw_val, formatted_val):
+    """Replace raw_val with formatted_val only in the visible text after leading ANSI codes.
+
+    This avoids corrupting digits inside ANSI color codes or OSC 8 hyperlink URLs.
+    Returns val unchanged if raw_val does not appear immediately after the leading codes.
+    """
+    pos = 0
+    for match in _ansi_codes.finditer(val):
+        if match.start() != pos:
+            break
+        pos = match.end()
+    if not val.startswith(raw_val, pos):
+        return val
+    return val[:pos] + formatted_val + val[pos + len(raw_val) :]
+
+
 def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
     """Format a value according to its deduced type.  Empty values are deemed valid for any type.
 
@@ -1462,15 +1478,13 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
         if isinstance(val, bytes):
             val = str(val, "utf-8", errors="replace")
         if isinstance(val, str):
-            val_striped = val.encode("unicode_escape").decode("utf-8")
-            colored = re.search(r"(\\[xX]+[0-9a-fA-F]+\[\d+[mM]+)([0-9.]+)(\\.*)$", val_striped)
-            if colored:
-                total_groups = len(colored.groups())
-                if total_groups == 3:  # pragma: no cover (regex always yields exactly 3 groups)
-                    digits = colored.group(2)
-                    if digits.isdigit():
-                        val_new = colored.group(1) + format(int(digits), intfmt) + colored.group(3)
-                        val = val_new.encode("utf-8").decode("unicode_escape")
+            raw_val = _strip_ansi(val)
+            if raw_val != val and (intfmt or raw_val.isdigit()):
+                try:
+                    formatted_val = format(int(raw_val), intfmt)
+                except (ValueError, TypeError, OverflowError):
+                    return f"{val}"
+                val = _replace_visible(val, raw_val, formatted_val)
             intfmt = ""
         return format(val, intfmt)
     elif valtype is bytes:

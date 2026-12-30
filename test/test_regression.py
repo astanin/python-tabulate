@@ -938,6 +938,74 @@ def test_maxcolwidths_ansi_colored_number():
     assert "42" in result
 
 
+def test_format_int_preserves_all_ansi_codes():
+    "Regression: _format() int branch preserves all preceding ANSI codes"
+    from tabulate import _format
+
+    # Multiple ANSI codes before the number - all must be preserved
+    val = "\x1b[43m\x1b[30m3\x1b[0m"
+    result = _format(val, int, "", ",", "N/A", True)
+    assert_equal(val, result)
+
+    # With intfmt applied
+    val2 = "\x1b[43m\x1b[30m1234567\x1b[0m"
+    result2 = _format(val2, int, "", ",", "N/A", True)
+    assert_equal("\x1b[43m\x1b[30m1,234,567\x1b[0m", result2)
+
+
+def test_format_int_does_not_corrupt_ansi_code_digits():
+    "Regression: intfmt does not corrupt digits inside ANSI color codes"
+    from tabulate import _format
+
+    # Digits in color codes must not be replaced
+    val = "\x1b[31m1\x1b[0m"
+    result = _format(val, int, "", "03d", "N/A", True)
+    assert_equal("\x1b[31m001\x1b[0m", result)
+
+    val = "\x1b[31m0\x1b[0m"
+    result = _format(val, int, "", "+", "N/A", True)
+    assert_equal("\x1b[31m+0\x1b[0m", result)
+
+
+def test_format_int_does_not_corrupt_osc8_urls():
+    "Regression: intfmt does not corrupt digits inside OSC 8 hyperlink URLs"
+    from tabulate import _format
+
+    val = "\x1b]8;;https://x.test/1234567\x1b\\1234567\x1b]8;;\x1b\\"
+    result = _format(val, int, "", ",", "N/A", True)
+    assert "https://x.test/1234567" in result
+    assert "https://x.test/1,234,567" not in result
+
+
+def test_format_int_default_output_unchanged():
+    "Regression: default intfmt preserves signs and underscores in colored numbers"
+    from tabulate import _format
+
+    # With default intfmt="", non-digit characters must be preserved
+    val = "\x1b[31m+5\x1b[0m"
+    result = _format(val, int, "", "", "N/A", True)
+    assert "+5" in result
+
+    val = "\x1b[31m1_000\x1b[0m"
+    result = _format(val, int, "", "", "N/A", True)
+    assert "1_000" in result
+
+
+def test_format_int_split_number_unchanged():
+    "Regression: number split by ANSI codes is returned unchanged"
+    from tabulate import _format
+
+    val = "\x1b[31m12\x1b[32m34\x1b[0m"
+    result = _format(val, int, "", ",", "N/A", True)
+    assert_equal(val, result)
+
+
+def test_format_int_no_trailing_code():
+    "Regression: intfmt applies to a colored number without a reset code"
+    result = tabulate([["\x1b[31m1234567"]], intfmt=",", tablefmt="plain")
+    assert_equal("\x1b[31m1,234,567", result)
+
+
 def test_pandas_na_with_maxcolwidths():
     "Regression: pandas NA with maxcolwidths (issue #429)"
     pd = pytest.importorskip("pandas")
