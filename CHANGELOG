@@ -27,6 +27,11 @@
   prevented importing on Python < 3.10).
 
   OTHER CHANGES:
+  Escape literal `|` in `orgtbl` cells as `\vert{}`, so a pipe inside a
+  cell no longer splits it into extra cells. Input that used a raw pipe to
+  make extra cells will no longer do so. Known limits: in verbatim/code
+  spans (`=a|b=`, `~a|b~`) the escape stays literal text, and in link URLs
+  it is percent-encoded, so write `%7C` in URLs instead.
   Add support of the `Decimal` data type (formatted directly with
   `format(val, floatfmt)` instead of converting through `float(val)`,
   preserving exact precision).
@@ -34,11 +39,6 @@
   emits trailing whitespace on lines).
   Add support of CSV and JSONL input data in CLI utility.
   Add support for Python 3.15.
-  Escape literal `|` in `orgtbl` cells as `\vert{}`, so a pipe inside a
-  cell no longer splits it into extra cells. Input that used a raw pipe to
-  make extra cells will no longer do so. Known limits: in verbatim/code
-  spans (`=a|b=`, `~a|b~`) the escape stays literal text, and in link URLs
-  it is percent-encoded, so write `%7C` in URLs instead.
   Various bug fixes.
 - 0.10.0: Add support for Python 3.11, 3.12, 3.13, 3.14.
   Drop support for Python 3.7, 3.8, 3.9.
