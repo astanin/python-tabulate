@@ -66,12 +66,18 @@ class DataRow:
     begin: str
     sep: str
     end: str
-    escape_map: dict = None
+    escape_map: dict | Callable = None
 
 
 def _with_escape_map(rowfmt, escape_map):
     rowfmt.escape_map = escape_map
     return rowfmt
+
+
+def _apply_escape_map(value, escape_map):
+    if callable(escape_map):
+        return escape_map(value)
+    return "".join(escape_map.get(ch, ch) for ch in value)
 
 
 # A table structure is supposed to be:
@@ -333,8 +339,45 @@ _latex_row = DataRow("", "&", "\\\\", LATEX_ESCAPE_RULES)
 
 
 GITHUB_ESCAPE_RULES = {r"|": r"\|"}
-HTML_PIPE_ESCAPE_RULES = {r"|": r"&#124;"}
-MEDIAWIKI_HEADER_ESCAPE_RULES = {r"|": r"&#124;", r"!": r"&#33;"}
+
+_WIKI_PROTECTED_SPANS = re.compile(r"(\[\[.*?\]\]|\{\{.*?\}\})")
+_TEXTILE_CODE_SPANS = re.compile(r"(@[^@]*@)")
+_MOIN_PIPE_SEPARATORS = re.compile(r"\|(?=\|)|(?<=\|)\|")
+_MEDIAWIKI_BANG_SEPARATORS = re.compile(r"!(?=!)|(?<=!)!")
+
+
+def _escape_outside_spans(text, spans, escape):
+    parts = spans.split(text)
+    parts[::2] = [escape(part) for part in parts[::2]]
+    return "".join(parts)
+
+
+def _escape_html_pipes(text):
+    return text.replace("|", "&#124;")
+
+
+def _escape_moinmoin_text(text):
+    return _MOIN_PIPE_SEPARATORS.sub("&#124;", text)
+
+
+def _escape_mediawiki_header_text(text):
+    return _MEDIAWIKI_BANG_SEPARATORS.sub("&#33;", _escape_html_pipes(text))
+
+
+def _escape_moinmoin(text):
+    return _escape_outside_spans(text, _WIKI_PROTECTED_SPANS, _escape_moinmoin_text)
+
+
+def _escape_mediawiki(text):
+    return _escape_outside_spans(text, _WIKI_PROTECTED_SPANS, _escape_html_pipes)
+
+
+def _escape_mediawiki_header(text):
+    return _escape_outside_spans(text, _WIKI_PROTECTED_SPANS, _escape_mediawiki_header_text)
+
+
+def _escape_textile(text):
+    return _escape_outside_spans(text, _TEXTILE_CODE_SPANS, _escape_html_pipes)
 
 
 def _rst_escape_first_column(rows, headers):
@@ -608,9 +651,9 @@ _table_formats = {
         linebetweenrows=Line("|-", "", "", ""),
         linebelow=Line("|}", "", "", ""),
         headerrow=_with_escape_map(
-            partial(_mediawiki_row_with_attrs, "!"), MEDIAWIKI_HEADER_ESCAPE_RULES
+            partial(_mediawiki_row_with_attrs, "!"), _escape_mediawiki_header
         ),
-        datarow=_with_escape_map(partial(_mediawiki_row_with_attrs, "|"), HTML_PIPE_ESCAPE_RULES),
+        datarow=_with_escape_map(partial(_mediawiki_row_with_attrs, "|"), _escape_mediawiki),
         padding=0,
         with_header_hide=None,
     ),
@@ -620,9 +663,9 @@ _table_formats = {
         linebetweenrows=None,
         linebelow=None,
         headerrow=_with_escape_map(
-            partial(_moin_row_with_attrs, "||", header="'''"), HTML_PIPE_ESCAPE_RULES
+            partial(_moin_row_with_attrs, "||", header="'''"), _escape_moinmoin
         ),
-        datarow=_with_escape_map(partial(_moin_row_with_attrs, "||"), HTML_PIPE_ESCAPE_RULES),
+        datarow=_with_escape_map(partial(_moin_row_with_attrs, "||"), _escape_moinmoin),
         padding=1,
         with_header_hide=None,
     ),
@@ -701,8 +744,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=None,
-        headerrow=DataRow("|_. ", "|_.", "|", HTML_PIPE_ESCAPE_RULES),
-        datarow=_with_escape_map(_textile_row_with_attrs, HTML_PIPE_ESCAPE_RULES),
+        headerrow=DataRow("|_. ", "|_.", "|", _escape_textile),
+        datarow=_with_escape_map(_textile_row_with_attrs, _escape_textile),
         padding=1,
         with_header_hide=None,
     ),
@@ -2398,9 +2441,9 @@ def tabulate(
     # Apply escape_map after _format() converts cells to strings but before
     # width measurement, so escaped widths are accounted for (issue #244).
     if data_escape_map:
-        cols = [["".join(data_escape_map.get(ch, ch) for ch in cell) for cell in c] for c in cols]
+        cols = [[_apply_escape_map(cell, data_escape_map) for cell in c] for c in cols]
     if header_escape_map and headers:
-        headers = ["".join(header_escape_map.get(ch, ch) for ch in h) for h in headers]
+        headers = [_apply_escape_map(h, header_escape_map) for h in headers]
 
     # align columns
     # first set global alignment

@@ -2851,9 +2851,9 @@ def test_textile_with_center_align():
             "moinmoin",
             "\n".join(
                 [
-                    "||<style=\"text-align: left;\"> ''' h &#124; 1   ''' "
+                    "||<style=\"text-align: left;\"> ''' h | 1   ''' "
                     "||<style=\"text-align: left;\"> ''' h !! 2           ''' ||",
-                    '||<style="text-align: left;">  x &#124; y    '
+                    '||<style="text-align: left;">  x | y    '
                     '||<style="text-align: left;">  a &#124;&#124; b  ||',
                 ]
             ),
@@ -2873,6 +2873,39 @@ def test_markup_formats_escape_pipes(tablefmt, expected):
     "Regression: markup formats escape cell separators (issues #499, #501)"
     result = tabulate([["x | y", "a || b"]], headers=["h | 1", "h !! 2"], tablefmt=tablefmt)
     assert_equal(expected, result)
+
+
+@mark.parametrize(
+    ("tablefmt", "value"),
+    [
+        ("moinmoin", "[[FrontPage|home]]"),
+        ("moinmoin", "{{logo.png|alt}}"),
+        ("mediawiki", "[[Main Page|home]]"),
+        ("mediawiki", "{{logo.png|alt}}"),
+        ("textile", "@a|b@"),
+    ],
+)
+def test_markup_escaping_preserves_protected_spans(tablefmt, value):
+    "Regression: escaping preserves valid links, images, and code spans"
+    data_result = tabulate([[value]], tablefmt=tablefmt)
+    header_result = tabulate([["x"]], headers=[value], tablefmt=tablefmt)
+    assert value in data_result
+    assert value in header_result
+    assert "&#124;" not in data_result
+    assert "&#124;" not in header_result
+
+
+def test_mediawiki_escapes_only_header_bang_runs():
+    "Regression: a single MediaWiki header bang remains unchanged"
+    result = tabulate([["x"]], headers=["Hello!"], tablefmt="mediawiki")
+    assert "Hello!" in result
+    assert "&#33;" not in result
+
+
+def test_moinmoin_escapes_every_pipe_in_a_run():
+    "Regression: every pipe in a MoinMoin separator run is escaped"
+    result = tabulate([["a ||| b"]], tablefmt="moinmoin")
+    assert "a &#124;&#124;&#124; b" in result
 
 
 def test_no_data():
