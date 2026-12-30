@@ -36,7 +36,10 @@
   Add support for Python 3.15.
 
   BUG FIXES:
-  Fix OSC 8 hyperlink regex causing exponential backtracking (ReDoS,
+  Fix decimal alignment for padded thousands-separated numbers and
+  OSC 8 hyperlink parsing and wrapping (#248, #273, #245). Fix pretty
+  tables with disabled string alignment (#294). Fix OSC 8 hyperlink
+  regex causing exponential backtracking (ReDoS,
   #554). Fix _strip_ansi() TypeError on bytes input (#555). Fix
   TypeError with iterator rows and headers="keys" (#515). Accept
   tuples and generators for rowalign/maxcolwidths (#434). Fix

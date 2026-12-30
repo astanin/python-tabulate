@@ -795,20 +795,19 @@ _ansi_escape_pat = rf"""
     |
         # terminal hyperlinks
         {_osc}8;        # OSC opening
-        ([^{_esc};]*)   # params: anything but ESC or ; (submatch 2)
+        ([^{_esc};\x07]*)  # params: anything but ESC, BEL, or ; (submatch 2)
         ;               # delimiter
-        ([^{_esc}]+)    # URI - anything but ESC (submatch 3)
+        ([^{_esc}\x07]*)   # URI: anything but ESC or BEL (submatch 3)
         {_st}           # ST
-        ([^{_esc}]+)    # link text - anything but ESC (submatch 4)
-        {_osc}8;;{_st}  # "closing" OSC sequence
     )
 """
 _ansi_codes = re.compile(_ansi_escape_pat, re.VERBOSE)
 _ansi_codes_bytes = re.compile(_ansi_escape_pat.encode("utf8"), re.VERBOSE)
 _ansi_color_reset_code = "\033[0m"
+_osc8_close = "\033]8;;\033\\"
 
 _float_with_thousands_separators = re.compile(
-    r"^(([+-]?[0-9]{1,3})(?:,([0-9]{3}))*)?(?(1)\.[0-9]*|\.[0-9]+)?$"
+    r"^\s*(([+-]?[0-9]{1,3})(?:,([0-9]{3}))*)?(?(1)\.[0-9]*|\.[0-9]+)?$"
 )
 
 
@@ -849,6 +848,8 @@ def _isnumber_with_thousands_separator(string):
     >>> _isnumber_with_thousands_separator("1,0000")
     False
     >>> _isnumber_with_thousands_separator("1,000.1234")
+    True
+    >>> _isnumber_with_thousands_separator(" 1,000.1234")
     True
     >>> _isnumber_with_thousands_separator(b"1,000.1234")
     True
@@ -1077,9 +1078,8 @@ def _padnone(ignore_width, s):
 def _strip_ansi(s):
     r"""Remove ANSI escape sequences, both CSI (color codes, etc) and OSC hyperlinks.
 
-    CSI sequences are simply removed from the output, while OSC hyperlinks are replaced
-    with the link text. Note: it may be desirable to show the URI instead but this is not
-    supported.
+    CSI and OSC sequences are removed from the output. Link text is preserved.
+    Note: it may be desirable to show the URI instead but this is not supported.
 
     >>> repr(_strip_ansi('\x1B]8;;https://example.com\x1B\\This is a link\x1B]8;;\x1B\\'))
     "'This is a link'"
@@ -1089,9 +1089,9 @@ def _strip_ansi(s):
 
     """
     if isinstance(s, str):
-        return _ansi_codes.sub(r"\4", s)
+        return _ansi_codes.sub("", s)
     else:  # a bytestring
-        return _ansi_codes_bytes.sub(rb"\4", s)
+        return _ansi_codes_bytes.sub(b"", s)
 
 
 def _visible_width(s):
@@ -1784,6 +1784,8 @@ def tabulate(
     everything else to the left. Possible column alignments
     (`numalign`, `stralign`) are: "right", "center", "left", "decimal"
     (only for `numalign`), and None (to disable alignment).
+    Use `preserve_whitespace=True` to keep leading and trailing whitespace
+    without disabling alignment.
 
     `colglobalalign` allows for global alignment of columns, before any
         specific override from `colalign`. Possible values are: None
@@ -2305,6 +2307,9 @@ def tabulate(
         disable_numparse = True
         numalign = "center" if numalign == _DEFAULT_ALIGN else numalign
         stralign = "center" if stralign == _DEFAULT_ALIGN else stralign
+        if stralign is None:
+            stralign = "left"
+            preserve_whitespace = True
     else:
         numalign = "decimal" if numalign == _DEFAULT_ALIGN else numalign
         stralign = "left" if stralign == _DEFAULT_ALIGN else stralign
@@ -2735,27 +2740,29 @@ class _CustomTextWrap(textwrap.TextWrapper):
             return len(stripped)
 
     def _update_lines(self, lines, new_line):
-        """Adds a new line to the list of lines the text is being wrapped into
-        This function will also track any ANSI color codes in this string as well
-        as add any colors from previous lines order to preserve the same formatting
-        as a single unwrapped string.
-        """
+        """Add a line and preserve active ANSI codes across wrapped lines."""
         code_matches = list(_ansi_codes.finditer(new_line))
-        color_codes = [code.string[code.span()[0] : code.span()[1]] for code in code_matches]
-
-        # Add color codes from earlier in the unwrapped line, and then track any new ones we add.
         new_line = "".join(self._active_codes) + new_line
 
-        for code in color_codes:
-            if code != _ansi_color_reset_code:
+        for match in code_matches:
+            code = match.group(0)
+            if code == _ansi_color_reset_code:
+                self._active_codes = [
+                    active for active in self._active_codes if not active.startswith("\x1b[")
+                ]
+            elif match.group(3) is not None:
+                self._active_codes = [
+                    active for active in self._active_codes if not active.startswith("\x1b]")
+                ]
+                if match.group(3):
+                    self._active_codes.append(code)
+            else:
                 self._active_codes.append(code)
-            else:  # A single reset code resets everything
-                self._active_codes = []
 
-        # Always ensure each line is color terminated if any colors are
-        # still active, otherwise colors will bleed into other cells on the console
-        if len(self._active_codes) > 0:
-            new_line = new_line + _ansi_color_reset_code
+        if any(code.startswith("\x1b]") for code in self._active_codes):
+            new_line += _osc8_close
+        if any(code.startswith("\x1b[") for code in self._active_codes):
+            new_line += _ansi_color_reset_code
 
         lines.append(new_line)
 
@@ -2792,7 +2799,8 @@ class _CustomTextWrap(textwrap.TextWrapper):
             total_escape_len = 0
             last_group = 0
             if _ansi_codes.search(chunk) is not None:
-                for group, _, _, _ in _ansi_codes.findall(chunk):
+                for match in _ansi_codes.finditer(chunk):
+                    group = match.group(0)
                     escape_len = len(group)
                     if group in chunk[last_group : i + total_escape_len + escape_len - 1]:
                         total_escape_len += escape_len

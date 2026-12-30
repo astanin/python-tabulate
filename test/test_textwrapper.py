@@ -230,6 +230,52 @@ def test_wrap_color_line_multiple_escapes():
         assert_equal(clean_data, _strip_ansi("".join(result)))
 
 
+def test_osc8_sequences_are_independent():
+    "Regression: OSC 8 parsing allows colored text and adjacent links (issue #273)"
+    opening = "\x1b]8;;https://example.com\x1b\\"
+    closing = "\x1b]8;;\x1b\\"
+    colored = opening + "This is \x1b[31mred\x1b[0m link" + closing
+    assert_equal("This is red link", _strip_ansi(colored))
+    assert_equal(b"This is red link", _strip_ansi(colored.encode()))
+
+    first = "\x1b]8;;https://one.example\x1b\\"
+    second = "\x1b]8;;https://two.example\x1b\\"
+    adjacent = first + "one" + second + "two" + closing
+    assert_equal("onetwo", _strip_ansi(adjacent))
+
+
+def test_wrap_osc8_link_text():
+    "Regression: wrapping preserves OSC 8 links and visible width (issue #245)"
+    opening = "\x1b]8;;https://example.com\x1b\\"
+    closing = "\x1b]8;;\x1b\\"
+    result = CTW(width=10).wrap(opening + "This is a link with a long label" + closing)
+    expected = [
+        opening + "This is a" + closing,
+        opening + "link with" + closing,
+        opening + "a long" + closing,
+        opening + "label" + closing,
+    ]
+    assert_equal(expected, result)
+
+    short = CTW(width=20).wrap(opening + "This is a link" + closing)
+    assert_equal([opening + "This is a link" + closing], short)
+
+    long_word = CTW(width=5).wrap(opening + "abcdefgh" + closing)
+    assert_equal([opening + "abcde" + closing, opening + "fgh" + closing], long_word)
+
+
+def test_wrap_colored_osc8_link_text():
+    "Regression: wrapping preserves colors inside OSC 8 link text (issues #273, #245)"
+    opening = "\x1b]8;;https://example.com\x1b\\"
+    closing = "\x1b]8;;\x1b\\"
+    result = CTW(width=10).wrap(opening + "This is \x1b[31mred\x1b[0m link" + closing)
+    expected = [
+        opening + "This is" + closing,
+        opening + "\x1b[31mred\x1b[0m link" + closing,
+    ]
+    assert_equal(expected, result)
+
+
 def test_wrap_datetime():
     """TextWrapper: Show that datetimes can be wrapped without crashing"""
     data = [

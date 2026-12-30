@@ -283,6 +283,15 @@ def test_readme_example_with_sep():
     assert_equal(expected, result)
 
 
+@mark.parametrize("tablefmt", ["mixed_grid", "simple_outline"])
+def test_separating_line_spans_table_width(tablefmt):
+    "Regression: separating lines span the table width (issue #230)"
+    rows = [["a", "1"], ["longer", "2"], SEPARATING_LINE, ["b", "3"]]
+    result = tabulate(rows, headers=["h1", "h2"], tablefmt=tablefmt)
+    lines = result.splitlines()
+    assert len({len(line) for line in lines}) == 1
+
+
 def test_simple_multiline_2():
     "Output: simple with multiline cells"
     expected = "\n".join(
@@ -2320,6 +2329,13 @@ def test_pretty_headerless():
     assert_equal(expected, result)
 
 
+def test_pretty_preserves_leading_whitespace():
+    "Regression: pretty tables preserve leading whitespace without alignment (issue #294)"
+    result = tabulate([["    foo"], ["bar"]], stralign=None, tablefmt="pretty")
+    expected = "\n".join(["+---------+", "|     foo |", "| bar     |", "+---------+"])
+    assert_equal(expected, result)
+
+
 def test_pretty_multiline_headerless():
     "Output: pretty with multiline cells without headers"
     table = [["foo bar\nbaz\nbau", "hello"], ["", "multiline\nworld"]]
@@ -2921,6 +2937,25 @@ def test_floatfmt_thousands():
     "Output: floating point format"
     result = tabulate([["1.23456789"], [1.0], ["1,234.56"]], floatfmt=".3f", tablefmt="plain")
     expected = "   1.235\n   1.000\n1234.560"
+    assert_equal(expected, result)
+
+
+def test_decimal_alignment_with_padded_thousands_separators():
+    "Regression: padded thousands-separated floats align at the decimal (issue #248)"
+    result = tabulate(
+        [[34454634.345], [3.0]],
+        headers=["doesnt work"],
+        floatfmt="17,.4f",
+        tablefmt="simple",
+    )
+    expected = "\n".join(
+        [
+            "      doesnt work",
+            "-----------------",
+            "  34,454,634.3450",
+            "           3.0000",
+        ]
+    )
     assert_equal(expected, result)
 
 
