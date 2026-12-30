@@ -340,15 +340,56 @@ _latex_row = DataRow("", "&", "\\\\", LATEX_ESCAPE_RULES)
 
 GITHUB_ESCAPE_RULES = {r"|": r"\|"}
 
-_WIKI_PROTECTED_SPANS = re.compile(r"(\[\[.*?\]\]|\{\{.*?\}\})")
-_TEXTILE_CODE_SPANS = re.compile(r"(@[^@]*@)")
+_WIKI_BRACKETS = re.compile(r"\[\[|\]\]|\{\{|\}\}")
+_WIKI_OPENERS = {"]]": "[[", "}}": "{{"}
+_TEXTILE_CODE_SPANS = re.compile(r"((?<!\w)@[^@]*@)")
 _MOIN_PIPE_SEPARATORS = re.compile(r"\|(?=\|)|(?<=\|)\|")
 _MEDIAWIKI_BANG_SEPARATORS = re.compile(r"!(?=!)|(?<=!)!")
+
+
+def _wiki_spans(text):
+    """Return (start, end) of the outermost balanced [[...]] and {{...}} spans."""
+    spans = []
+    stack = []
+    depth = {"[[": 0, "{{": 0}
+    for match in _WIKI_BRACKETS.finditer(text):
+        token = match.group(0)
+        if token in depth:
+            stack.append((token, match.start()))
+            depth[token] += 1
+            continue
+        opener = _WIKI_OPENERS[token]
+        if not depth[opener]:
+            continue
+        while True:
+            found, start = stack.pop()
+            depth[found] -= 1
+            if found == opener:
+                break
+        while spans and spans[-1][0] > start:
+            spans.pop()
+        spans.append((start, match.end()))
+    return spans
 
 
 def _escape_outside_spans(text, spans, escape):
     parts = spans.split(text)
     parts[::2] = [escape(part) for part in parts[::2]]
+    return "".join(parts)
+
+
+def _escape_wiki(text, outside_escape, link_escape=None):
+    parts = []
+    pos = 0
+    for start, end in _wiki_spans(text):
+        parts.append(outside_escape(text[pos:start]))
+        span = text[start:end]
+        if link_escape is None or span.startswith("{{"):
+            parts.append(span)
+        else:
+            parts.append(link_escape(span))
+        pos = end
+    parts.append(outside_escape(text[pos:]))
     return "".join(parts)
 
 
@@ -364,16 +405,20 @@ def _escape_mediawiki_header_text(text):
     return _MEDIAWIKI_BANG_SEPARATORS.sub("&#33;", _escape_html_pipes(text))
 
 
+def _escape_mediawiki_link_header_text(text):
+    return _MEDIAWIKI_BANG_SEPARATORS.sub("&#33;", _escape_moinmoin_text(text))
+
+
 def _escape_moinmoin(text):
-    return _escape_outside_spans(text, _WIKI_PROTECTED_SPANS, _escape_moinmoin_text)
+    return _escape_wiki(text, _escape_moinmoin_text)
 
 
 def _escape_mediawiki(text):
-    return _escape_outside_spans(text, _WIKI_PROTECTED_SPANS, _escape_html_pipes)
+    return _escape_wiki(text, _escape_html_pipes, _escape_moinmoin_text)
 
 
 def _escape_mediawiki_header(text):
-    return _escape_outside_spans(text, _WIKI_PROTECTED_SPANS, _escape_mediawiki_header_text)
+    return _escape_wiki(text, _escape_mediawiki_header_text, _escape_mediawiki_link_header_text)
 
 
 def _escape_textile(text):

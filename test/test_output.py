@@ -2880,8 +2880,14 @@ def test_markup_formats_escape_pipes(tablefmt, expected):
     [
         ("moinmoin", "[[FrontPage|home]]"),
         ("moinmoin", "{{logo.png|alt}}"),
+        ("moinmoin", "[[a||b]]"),
+        ("moinmoin", "{{a||b}}"),
         ("mediawiki", "[[Main Page|home]]"),
         ("mediawiki", "{{logo.png|alt}}"),
+        ("mediawiki", "{{a||b}}"),
+        ("mediawiki", "[[File:cat.png|thumb|A photo of a [[Cat|kitten]] at home|alt=cat]]"),
+        ("mediawiki", "{{a|{{b|c}}|d}}"),
+        ("mediawiki", "[[a {{b|c]]"),
         ("textile", "@a|b@"),
     ],
 )
@@ -2893,6 +2899,78 @@ def test_markup_escaping_preserves_protected_spans(tablefmt, value):
     assert value in header_result
     assert "&#124;" not in data_result
     assert "&#124;" not in header_result
+
+
+def test_mediawiki_escapes_only_outer_pipes_around_nested_spans():
+    "Regression: only outer pipes are escaped around nested wiki spans"
+    value = "x | [[File:a.png|{{b|c}}|d]] | y"
+    expected = "x &#124; [[File:a.png|{{b|c}}|d]] &#124; y"
+    assert expected in tabulate([[value]], tablefmt="mediawiki")
+    assert expected in tabulate([["x"]], headers=[value], tablefmt="mediawiki")
+
+
+@mark.parametrize(
+    ("value", "expected"),
+    [
+        ("[[ a | [[Main|home]] | b", "[[ a &#124; [[Main|home]] &#124; b"),
+        ("a ]] | b [[M|h]]", "a ]] &#124; b [[M|h]]"),
+    ],
+)
+def test_mediawiki_handles_unclosed_and_unopened_brackets(value, expected):
+    "Regression: bad wiki brackets do not hide outer pipes"
+    assert expected in tabulate([[value]], tablefmt="mediawiki")
+    assert expected in tabulate([["x"]], headers=[value], tablefmt="mediawiki")
+
+
+def test_mediawiki_escapes_separator_runs_inside_links():
+    "Regression: MediaWiki links escape pipe and bang separator runs"
+    value = "if [[ -f a || -f b ]]"
+    expected = "if [[ -f a &#124;&#124; -f b ]]"
+    assert expected in tabulate([[value]], tablefmt="mediawiki")
+    assert expected in tabulate([["x"]], headers=[value], tablefmt="mediawiki")
+
+    value = "[[ a !! b ]]"
+    assert value in tabulate([[value]], tablefmt="mediawiki")
+    header = tabulate([["x"]], headers=[value], tablefmt="mediawiki")
+    assert "[[ a &#33;&#33; b ]]" in header
+
+
+def test_textile_does_not_treat_email_addresses_as_code():
+    "Regression: pipes between email addresses are escaped in Textile"
+    value = "a@x.com | b@y.com"
+    expected = "a@x.com &#124; b@y.com"
+    assert expected in tabulate([[value]], tablefmt="textile")
+    assert expected in tabulate([["x"]], headers=[value], tablefmt="textile")
+
+
+def test_mediawiki_escapes_cell_attribute_pipe():
+    "Regression: MediaWiki cell attribute pipes are escaped (issue #499)"
+    result = tabulate([['style="color:red"| text']], tablefmt="mediawiki")
+    assert 'style="color:red"&#124; text' in result
+
+
+def test_mediawiki_unclosed_brackets_complete_quickly():
+    "Regression: unclosed wiki brackets do not cause quadratic escaping"
+    import os
+    import subprocess
+    import sys
+
+    payload = "\n".join(("[[" * 32000, "{{" * 32000))
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = (
+        "import sys, tabulate; payloads = sys.stdin.read().splitlines(); "
+        "[tabulate.tabulate([[p]], tablefmt='mediawiki') for p in payloads]; print('OK')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        input=payload,
+        capture_output=True,
+        text=True,
+        timeout=5,
+        cwd=repo_root,
+    )
+    assert result.returncode == 0, f"subprocess failed: {result.stderr}"
+    assert "OK" in result.stdout
 
 
 def test_mediawiki_escapes_only_header_bang_runs():
