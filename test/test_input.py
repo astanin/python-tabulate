@@ -414,6 +414,18 @@ def test_list_of_dicts_with_missing_keys():
     assert_equal(expected, result)
 
 
+def test_list_of_dicts_with_separating_line():
+    rows = [{"name": "Alice"}, SEPARATING_LINE, {"name": "Bob", "age": 27}]
+    expected = tabulate([["Alice", None], SEPARATING_LINE, ["Bob", 27]], headers=["name", "age"])
+    assert_equal(expected, tabulate(rows, headers="keys"))
+
+
+def test_list_of_userdicts_firstrow_with_separating_line():
+    rows = [UserDict(name="Name"), UserDict(name="Alice"), SEPARATING_LINE, UserDict(name="Bob")]
+    expected = tabulate([["Alice"], SEPARATING_LINE, ["Bob"]], headers=["Name"])
+    assert_equal(expected, tabulate(rows, headers="firstrow"))
+
+
 def test_list_of_dicts_firstrow():
     "Input: a list of dictionaries, with the first dict as headers."
     lod = [{"foo": "FOO", "bar": "BAR"}, {"foo": 3, "bar": 4, "baz": 5}]
