@@ -276,10 +276,42 @@ def test_wrap_osc8_hyphenated_url():
         assert CTW._len(line) <= 10
 
 
-def test_wrap_incomplete_osc8_sequence():
-    "Regression: an incomplete OSC 8 sequence remains unchanged"
-    value = "\x1b]8;;unterminated"
-    assert_equal([value], CTW(width=5).wrap(value))
+def test_wrap_osc0_does_not_block_wrapping():
+    "Regression: OSC 0 does not prevent normal word wrapping"
+    value = "\x1b]0;title\x07one two three four five six"
+    expected = ["\x1b]0;title\x07one two three", "four five", "six"]
+    assert_equal(expected, CTW(width=10).wrap(value))
+
+
+def test_wrap_unterminated_osc8_does_not_block_wrapping():
+    "Regression: an unterminated OSC 8 does not prevent normal wrapping"
+    value = "\x1b]8;;unterminated one two three four five six"
+    expected = ["\x1b]8;;unterminated one two", "three four", "five six"]
+    assert_equal(expected, CTW(width=10).wrap(value))
+
+
+def test_wrap_unterminated_osc8_many_words_completes():
+    "Regression: an unterminated OSC 8 does not cause quadratic wrapping"
+    import os
+    import subprocess
+    import sys
+
+    payload = "\x1b]8;;unterminated " + "word " * 20000
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = (
+        "import sys; from tabulate import _CustomTextWrap; "
+        "_CustomTextWrap(width=10).wrap(sys.stdin.read()); print('OK')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        input=payload,
+        capture_output=True,
+        text=True,
+        timeout=5,
+        cwd=repo_root,
+    )
+    assert result.returncode == 0, f"subprocess failed: {result.stderr}"
+    assert "OK" in result.stdout
 
 
 def test_osc8_close_matches_opening_terminator():

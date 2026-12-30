@@ -2735,16 +2735,18 @@ class _CustomTextWrap(textwrap.TextWrapper):
         textwrap.TextWrapper.__init__(self, *args, **kwargs)
 
     def _split(self, text):
-        chunks = []
-        pending = ""
+        inside = set()
+        for match in _ansi_codes.finditer(text):
+            inside.update(range(match.start() + 1, match.end()))
+        parts = []
+        pos = 0
         for chunk in super()._split(text):
-            pending += chunk
-            if "\x1b]" not in _strip_ansi(pending):
-                chunks.append(pending)
-                pending = ""
-        if pending:
-            chunks.append(pending)
-        return chunks
+            if pos in inside:
+                parts[-1].append(chunk)
+            else:
+                parts.append([chunk])
+            pos += len(chunk)
+        return ["".join(part) for part in parts]
 
     @staticmethod
     def _len(item):
