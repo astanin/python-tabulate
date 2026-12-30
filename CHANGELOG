@@ -55,6 +55,8 @@
   A list with one value for each row, separating lines included, is still accepted and gives the same output as before.
   Links that end with BEL no longer make columns too wide when `wcwidth` is not installed (#460).
   Wide characters no longer make wrapped lines exceed the width (#478).
+  Numbers in cells with ESC sequences such as `ESC ( B` are now detected as numbers.
+  They align as numbers, and `intfmt` and `floatfmt` apply to them (#269).
 
   OTHER CHANGES:
   Add support of the `Decimal` data type (formatted directly with
