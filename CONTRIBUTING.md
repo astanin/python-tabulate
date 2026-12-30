@@ -24,8 +24,13 @@ Thanks for considering a contribution! Please read these guidelines first.
    by AI agents, bots, or automated tools, including high-volume automated
    submissions created to inflate contribution metrics, will be closed without
    review. Maintainers may use AI tools at their discretion.
-6. **Be conservative.** This library prioritizes stability and backward
-   compatibility over new features. New formats or integrations need maintainer
+6. **Maintain backward compatibility.** Inputs that an older version
+   accepted must still work in the new version. Do not raise new exceptions
+   and do not silently ignore previously valid inputs. The same input must
+   produce the same output. If an output change is unavoidable, document it
+   as a breaking change in the CHANGELOG. Document known edge cases and
+   their workarounds. Every breaking change requires a clear reason and
+   explicit maintainer approval. New formats or integrations need maintainer
    sign-off on the issue *before* opening a PR.
 7. **Write clearly.** Use simple, direct language (ASD-STE100 style) for
    comments, docs, and commit messages. Use ASCII only. No emoji or
@@ -68,6 +73,8 @@ with the minimum version. `ruff` is pinned with `target-version = "py311"`.
 - [ ] No existing tests modified to accommodate breaking changes
 - [ ] `ruff check` and `ruff format --check` pass
 - [ ] CHANGELOG updated if user-facing behavior changes
+- [ ] Backward compatibility maintained, or breaking change documented and
+      approved by a maintainer
 - [ ] I have the right to submit this code under the MIT license
 - [ ] This is a human-authored contribution (not an unsolicited AI, agent, or
       bot submission)

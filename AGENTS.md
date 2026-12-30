@@ -48,6 +48,13 @@ tabular data. It has zero mandatory runtime dependencies.
    No emoji, no pseudo-graphics (box-drawing characters, arrows), no non-ASCII
    symbols unless genuinely necessary for the change itself (for example, a
    fix for emoji or CJK rendering).
+10. **Maintain backward compatibility.** Inputs that an older version
+    accepted must still work in the new version. Do not raise new exceptions
+    and do not silently ignore previously valid inputs. The same input must
+    produce the same output. If an output change is unavoidable, document it
+    as a breaking change in the CHANGELOG. Document known edge cases and
+    their workarounds. Every breaking change requires a clear reason and
+    explicit maintainer approval.
 
 ## Commands
 
