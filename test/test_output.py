@@ -2153,6 +2153,12 @@ def test_orgtbl_headerless():
     assert_equal(expected, result)
 
 
+def test_orgtbl_pipe_in_cells_is_escaped():
+    result = tabulate([["a|b", "c"]], headers=["x|y", "z"], tablefmt="orgtbl")
+    assert r"x\vert{}y" in result
+    assert r"a\vert{}b" in result
+
+
 def test_asciidoc():
     "Output: asciidoc with headers"
     expected = "\n".join(
