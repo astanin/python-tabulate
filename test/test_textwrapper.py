@@ -278,6 +278,11 @@ def test_wrap_osc8_hyphenated_url():
 
 def test_wrap_osc0_does_not_block_wrapping():
     "Regression: OSC 0 does not prevent normal word wrapping"
+    try:
+        import wcwidth  # noqa: F401
+    except ImportError:
+        skip("This test requires wcwidth")
+
     value = "\x1b]0;title\x07one two three four five six"
     expected = ["\x1b]0;title\x07one two three", "four five", "six"]
     assert_equal(expected, CTW(width=10).wrap(value))
@@ -285,6 +290,11 @@ def test_wrap_osc0_does_not_block_wrapping():
 
 def test_wrap_unterminated_osc8_does_not_block_wrapping():
     "Regression: an unterminated OSC 8 does not prevent normal wrapping"
+    try:
+        import wcwidth  # noqa: F401
+    except ImportError:
+        skip("This test requires wcwidth")
+
     value = "\x1b]8;;unterminated one two three four five six"
     expected = ["\x1b]8;;unterminated one two", "three four", "five six"]
     assert_equal(expected, CTW(width=10).wrap(value))
