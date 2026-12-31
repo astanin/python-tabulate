@@ -1006,6 +1006,30 @@ def test_format_int_no_trailing_code():
     assert_equal("\x1b[31m1,234,567", result)
 
 
+def test_format_float_does_not_corrupt_ansi_code_digits():
+    "Regression: floatfmt does not corrupt digits inside ANSI color codes (issue #598)"
+    result = tabulate(
+        [["\x1b[31m1.5\x1b[0m"], ["\x1b[31m1\x1b[0m"]], floatfmt=".2f", tablefmt="plain"
+    )
+    assert "\x1b[31m1.00\x1b[0m" in result
+    assert "\x1b[31.00m" not in result
+
+
+def test_format_float_does_not_corrupt_osc8_urls():
+    "Regression: floatfmt does not corrupt digits inside OSC 8 URLs (issue #598)"
+    result = tabulate(
+        [["\x1b]8;;https://x.test/1.5\x1b\\1.5\x1b]8;;\x1b\\"]], floatfmt=".2f", tablefmt="plain"
+    )
+    assert "https://x.test/1.5" in result
+    assert "https://x.test/1.50" not in result
+
+
+def test_format_float_colored_number_in_float_column():
+    "Regression: floatfmt applies to colored numbers without corrupting codes (issue #598)"
+    result = tabulate([["\x1b[32m2\x1b[0m"], ["1.5"]], floatfmt=".2f", tablefmt="plain")
+    assert_equal("\x1b[32m2.00\x1b[0m\n1.50", result)
+
+
 def test_pandas_na_with_maxcolwidths():
     "Regression: pandas NA with maxcolwidths (issue #429)"
     pd = pytest.importorskip("pandas")
