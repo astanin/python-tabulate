@@ -12,6 +12,13 @@ jobs:
       matrix:
         python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11","3.15"]' || '["3.11","3.12","3.13","3.14","3.15"]') }}
         os: ["ubuntu-latest", "windows-latest", "macos-latest"]
+        exclude:
+          - os: macos-latest
+            python-version: '3.12'
+          - os: macos-latest
+            python-version: '3.13'
+          - os: macos-latest
+            python-version: '3.14'
     runs-on: ${{ matrix.os }}
 
     steps:
