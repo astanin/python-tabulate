@@ -852,6 +852,12 @@ def test_bare_esc_number_detection():
     assert_equal("  \x1b[32m1,234\x1b(B\x1b[m\n1234567", result)
 
 
+def test_bare_esc_float_format_keeps_color_code():
+    "Regression: floatfmt keeps the color code of a number with ESC sequences (issues #269, #598)"
+    result = tabulate([["\x1b[32m2\x1b(B\x1b[m"], ["1.5"]], floatfmt=".2f", tablefmt="plain")
+    assert_equal("\x1b[32m2.00\x1b(B\x1b[m\n1.50", result)
+
+
 def test_iterator_rows_with_headers_keys():
     "Regression: iterator rows with headers='keys' (issue #515)"
     result = tabulate([iter([1, 2])], headers="keys", tablefmt="plain")

@@ -55,6 +55,10 @@
   A list with one value for each row, separating lines included, is still accepted and gives the same output as before.
   Links that end with BEL no longer make columns too wide when `wcwidth` is not installed (#460).
   Wide characters no longer make wrapped lines exceed the width (#478).
+  `intfmt` now also applies to colored negative numbers, numbers with
+  combined codes (e.g. `\x1b[1;31m`), numbers inside OSC 8 links, and
+  colored numbers with a plus sign or spaces. For example, `intfmt=","`
+  now writes a colored `+5` as `5` (#600).
   Numbers in cells with ESC sequences such as `ESC ( B` are now detected as numbers.
   They align as numbers, and `intfmt` and `floatfmt` apply to them (#269).
 
@@ -88,11 +92,15 @@
   pipe/github/latex column misalignment from post-width escaping
   (#244, #241). Fix OverflowError with very large integers (#565).
   Fix TypeError with bytes cells and intfmt (#566). Fix TypeError
-  with bytes cell next to ANSI string (#571). Fix ANSI escape
-  pattern to recognize bare ESC sequences with intermediate bytes
-  (e.g. charset selection `ESC ( B` from the blessed module),
-  correcting column width calculation, text wrapping, and number
-  detection for cells containing such sequences (#269).
+  with bytes cell next to ANSI string (#571). Fix `_format()` int
+  branch to preserve all preceding ANSI codes when formatting
+  colored integers (previously only the last code was kept,
+  dropping e.g. background colors) (#600). Fix `floatfmt` corrupting
+  digits inside ANSI color codes and OSC 8 hyperlink URLs when
+  formatting colored floats (#598). Fix ANSI escape pattern to
+  recognize bare ESC sequences with intermediate bytes (e.g. charset
+  selection `ESC ( B` from the blessed module), correcting column
+  width calculation, text wrapping, and number detection (#269).
 - 0.10.0: Add support for Python 3.11, 3.12, 3.13, 3.14.
   Drop support for Python 3.7, 3.8, 3.9.
   PRESERVE_STERILITY global is replaced with preserve_sterility function argument.
