@@ -1135,3 +1135,17 @@ def test_latex_escape_alignment():
     data_lines = [line for line in result.split("\n") if "&" in line]
     widths = {len(line) for line in data_lines}
     assert len(widths) == 1, f"misaligned latex columns: widths={widths}"
+
+
+def test_automatic_column_widths(monkeypatch):
+    import os
+    import shutil
+
+    monkeypatch.setattr(shutil, "get_terminal_size", lambda: os.terminal_size((25, 24)))
+    result = tabulate(
+        [["alpha beta gamma", "delta epsilon zeta"]],
+        tablefmt="grid",
+        maxcolwidths="automatic",
+    )
+    assert max(map(len, result.splitlines())) <= 25
+    assert "alpha" in result and "epsilon" in result

@@ -1015,6 +1015,11 @@ Multiline cells are not well-supported for the other table formats.
 While tabulate supports data passed in with multilines entries explicitly provided,
 it also provides some support to help manage this work internally.
 
+Pass `maxcolwidths="automatic"` to divide the available terminal width among
+columns, allowing space for grid borders and padding. This is a best effort
+for text tables. Long unbroken words or headers can still exceed the width.
+Use `maxheadercolwidths` to wrap headers separately.
+
 The `maxcolwidths` argument is a list where each entry specifies the max width for
 it's respective column. Any cell that will exceed this will automatically wrap the content.
 To assign the same max width for all columns, a singular int scaler can be used.
