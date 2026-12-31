@@ -63,7 +63,7 @@ def _main():
 
     Supported output formats: asciidoc, colon_grid, double_grid, double_outline,
     fancy_grid, fancy_outline, github, grid, heavy_grid, heavy_outline, html, jira,
-    latex, latex_booktabs, latex_longtable, latex_raw, mediawiki, mixed_grid, mixed_outline,
+    latex, latex_booktabs, latex_longtable, latex_raw, matrix, mediawiki, mixed_grid, mixed_outline,
     moinmoin, orgtbl, outline, pipe, plain, presto, pretty, psql, rounded_grid,
     rounded_outline, rst, simple, simple_grid, simple_outline, textile, tsv, unsafehtml.
 

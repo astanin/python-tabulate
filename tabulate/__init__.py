@@ -649,6 +649,16 @@ _table_formats = {
         padding=1,
         with_header_hide=None,
     ),
+    "matrix": TableFormat(
+        lineabove=Line("┌", " ", " ", "┐"),
+        linebelowheader=Line("┌", " ", " ", "┐"),
+        linebetweenrows=None,
+        linebelow=Line("└", " ", " ", "┘"),
+        headerrow=DataRow(" ", " ", " "),
+        datarow=DataRow("│", " ", "│"),
+        padding=1,
+        with_header_hide=["lineabove"],
+    ),
     "pipe": TableFormat(
         lineabove=_pipe_line_with_colons,
         linebelowheader=_pipe_line_with_colons,
@@ -876,6 +886,7 @@ multiline_formats = {
     "mixed_outline": "mixed_outline",
     "double_outline": "double_outline",
     "fancy_outline": "fancy_outline",
+    "matrix": "matrix",
 }
 
 # TODO: Add multiline support for the remaining table formats:
@@ -2205,6 +2216,14 @@ def tabulate(
     │ spam      │   41.9999 │
     │ eggs      │  451      │
     ╘═══════════╧═══════════╛
+
+    "matrix" encloses the values in brackets and leaves column labels above them.
+
+    >>> print(tabulate([[10, -5]], ["0", "1"], tablefmt="matrix"))
+        0     1
+    ┌           ┐
+    │  10    -5 │
+    └           ┘
 
     "pipe" is like tables in PHP Markdown Extra extension or Pandoc
     pipe_tables:
