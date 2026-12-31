@@ -816,6 +816,48 @@ def test_strip_ansi_bytes():
     assert_equal(b"hello", _strip_ansi(b"hello"))
 
 
+def test_strip_ansi_bare_esc_sequences():
+    "Regression: _strip_ansi() handles bare ESC sequences like charset selection (issue #269)"
+    from tabulate import _strip_ansi, _visible_width
+
+    # blessed module produces sequences like \x1b(B (charset selection)
+    assert_equal("testing", _strip_ansi("\x1b[32mtesting\x1b(B\x1b[m"))
+    assert_equal(7, _visible_width("\x1b[32mtesting\x1b(B\x1b[m"))
+    assert_equal("", _strip_ansi("\x1b(B"))
+    assert_equal("", _strip_ansi("\x1b)0"))
+    assert_equal("hello", _strip_ansi("\x1b(0hello\x1b(B"))
+
+
+def test_bare_esc_column_width():
+    "Regression: bare ESC sequences do not inflate column width (issue #269)"
+    result = tabulate([["\x1b[32mtesting\x1b(B\x1b[m", "normal"]], tablefmt="grid")
+    lines = result.split("\n")
+    # Column border should be 9 dashes (7 visible chars + 2 padding), not 12
+    assert_equal("+---------+--------+", lines[0])
+
+
+def test_bare_esc_maxcolwidths_wrapping():
+    "Regression: bare ESC sequences wrap correctly with maxcolwidths (issue #269)"
+    from tabulate import _strip_ansi
+
+    result = tabulate(
+        [["\x1b[32mred\x1b(B\x1b[m one two three"]], maxcolwidths=5, tablefmt="plain"
+    )
+    assert_equal(["red", "one", "two", "three"], _strip_ansi(result).splitlines())
+
+
+def test_bare_esc_number_detection():
+    "Regression: bare ESC sequences in numbers are detected and formatted (issue #269)"
+    result = tabulate([["\x1b[32m1234\x1b(B\x1b[m"], ["1234567"]], intfmt=",", tablefmt="plain")
+    assert_equal("  \x1b[32m1,234\x1b(B\x1b[m\n1234567", result)
+
+
+def test_bare_esc_float_format_keeps_color_code():
+    "Regression: floatfmt keeps the color code of a number with ESC sequences (issues #269, #598)"
+    result = tabulate([["\x1b[32m2\x1b(B\x1b[m"], ["1.5"]], floatfmt=".2f", tablefmt="plain")
+    assert_equal("\x1b[32m2.00\x1b(B\x1b[m\n1.50", result)
+
+
 def test_iterator_rows_with_headers_keys():
     "Regression: iterator rows with headers='keys' (issue #515)"
     result = tabulate([iter([1, 2])], headers="keys", tablefmt="plain")
