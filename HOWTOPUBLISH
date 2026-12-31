@@ -1,17 +1,19 @@
 # update contributors and CHANGELOG in README
 python -m pre_commit run -a # and then commit changes
-tox -e py310-extra,py311-extra,py312-extra,py313-extra,py314-extra
+tox -e py311-extra,py312-extra,py313-extra,py314-extra,py315-extra
 # tag version release (vX.Y.Z)
-python -m pip install build twine
+python -m pip install build twine "flit_core>=3.12" flit_scm
 python -m build -s # this will update tabulate/_version.py
 python -m pip install . # install tabulate in the current venv
 python -m pip install -r benchmark/requirements.txt
 python benchmark/benchmark.py  # then update README
 # move tag to the last commit
 python -m build -s # update tabulate/_version.py
+rm -rf dist # clear stale artifacts from the untagged build
 python -m build -nswx .
 git push # wait for all CI builds to succeed
+# optional: run the pytest workflow manually to test on macOS
 git push --tags # if CI builds succeed
 twine upload --repository-url https://test.pypi.org/legacy/ dist/*
 twine upload dist/*
-# use __token__ as username andPyPI API token as password (generate at pypi.org → Account settings → API tokens)
+# use __token__ as username and PyPI API token as password (generate at pypi.org -> Account settings -> API tokens)

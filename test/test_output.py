@@ -283,6 +283,15 @@ def test_readme_example_with_sep():
     assert_equal(expected, result)
 
 
+@mark.parametrize("tablefmt", ["mixed_grid", "simple_outline"])
+def test_separating_line_spans_table_width(tablefmt):
+    "Regression: separating lines span the table width (issue #230)"
+    rows = [["a", "1"], ["longer", "2"], SEPARATING_LINE, ["b", "3"]]
+    result = tabulate(rows, headers=["h1", "h2"], tablefmt=tablefmt)
+    lines = result.splitlines()
+    assert len({len(line) for line in lines}) == 1
+
+
 def test_simple_multiline_2():
     "Output: simple with multiline cells"
     expected = "\n".join(
@@ -1626,6 +1635,23 @@ def test_colon_grid_with_empty_cells():
     assert_equal(expected, result)
 
 
+def test_colon_grid_with_decimal_colalign():
+    "Output: colon_grid with decimal alignment uses '======' separator segments (else branch)"
+    expected = "\n".join(
+        [
+            "+------+------+",
+            "| H1   | H2   |",
+            "+======+======+",
+            "| 3    | 4    |",
+            "+------+------+",
+        ]
+    )
+    result = tabulate(
+        [[3, 4]], headers=("H1", "H2"), tablefmt="colon_grid", colalign=["decimal", "decimal"]
+    )
+    assert_equal(expected, result)
+
+
 def test_outline():
     "Output: outline with headers"
     expected = "\n".join(
@@ -2008,6 +2034,21 @@ def test_pipe_headerless():
     "Output: pipe without headers"
     expected = "\n".join(["|:-----|---------:|", "| spam |  41.9999 |", "| eggs | 451      |"])
     result = tabulate(_test_table, tablefmt="pipe")
+    assert_equal(expected, result)
+
+
+def test_pipe_with_center_colalign():
+    "Output: pipe with center column alignment uses ':--:' separator segments"
+    expected = "\n".join(
+        [
+            "|  H1  |  H2  |",
+            "|:----:|:----:|",
+            "|  3   |  4   |",
+        ]
+    )
+    result = tabulate(
+        [[3, 4]], headers=("H1", "H2"), tablefmt="pipe", colalign=["center", "center"]
+    )
     assert_equal(expected, result)
 
 
@@ -2684,8 +2725,8 @@ def test_latex():
             r"\hline",
             r" strings   &   numbers (\$N\_0\$) \\",
             r"\hline",
-            r" spam      &           41.9999 \\",
-            r" eggs      &          451      \\",
+            r" spam      &              41.9999 \\",
+            r" eggs      &             451      \\",
             r"\hline",
             r"\end{tabular}",
         ]
@@ -2798,6 +2839,272 @@ def test_textile_with_center_align():
     assert_equal(expected, result)
 
 
+@mark.parametrize(
+    ("tablefmt", "expected"),
+    [
+        (
+            "jira",
+            "\n".join(
+                [
+                    "|| h &#124; 1   || h !! 2           ||",
+                    "| x &#124; y   | a &#124;&#124; b |",
+                ]
+            ),
+        ),
+        (
+            "asciidoc",
+            "\n".join(
+                [
+                    '[cols="<10,<10",options="header"]',
+                    "|====",
+                    r"| h \| 1   | h !! 2",
+                    r"| x \| y   | a \|\| b",
+                    "|====",
+                ]
+            ),
+        ),
+        (
+            "mediawiki",
+            "\n".join(
+                [
+                    '{| class="wikitable" style="text-align: left;"',
+                    "|+ <!-- caption -->",
+                    "|-",
+                    "! h &#124; 1   !! h &#33;&#33; 2",
+                    "|-",
+                    "| x &#124; y   || a &#124;&#124; b",
+                    "|}",
+                ]
+            ),
+        ),
+        (
+            "moinmoin",
+            "\n".join(
+                [
+                    "||<style=\"text-align: left;\"> ''' h | 1   ''' "
+                    "||<style=\"text-align: left;\"> ''' h !! 2           ''' ||",
+                    '||<style="text-align: left;">  x | y    '
+                    '||<style="text-align: left;">  a &#124;&#124; b  ||',
+                ]
+            ),
+        ),
+        (
+            "textile",
+            "\n".join(
+                [
+                    "|_.  h &#124; 1   |_. h !! 2           |",
+                    "|<. x &#124; y    |<. a &#124;&#124; b |",
+                ]
+            ),
+        ),
+    ],
+)
+def test_markup_formats_escape_pipes(tablefmt, expected):
+    "Regression: markup formats escape cell separators (issues #499, #501, #588)"
+    result = tabulate([["x | y", "a || b"]], headers=["h | 1", "h !! 2"], tablefmt=tablefmt)
+    assert_equal(expected, result)
+
+
+@mark.parametrize(
+    ("tablefmt", "value"),
+    [
+        ("moinmoin", "[[FrontPage|home]]"),
+        ("moinmoin", "{{logo.png|alt}}"),
+        ("moinmoin", "[[a||b]]"),
+        ("moinmoin", "{{a||b}}"),
+        ("mediawiki", "[[Main Page|home]]"),
+        ("mediawiki", "{{logo.png|alt}}"),
+        ("mediawiki", "{{a||b}}"),
+        ("mediawiki", "[[File:cat.png|thumb|A photo of a [[Cat|kitten]] at home|alt=cat]]"),
+        ("mediawiki", "{{a|{{b|c}}|d}}"),
+        ("mediawiki", "[[a {{b|c]]"),
+        ("textile", "@a|b@"),
+    ],
+)
+def test_markup_escaping_preserves_protected_spans(tablefmt, value):
+    "Regression: escaping preserves valid links, images, and code spans"
+    data_result = tabulate([[value]], tablefmt=tablefmt)
+    header_result = tabulate([["x"]], headers=[value], tablefmt=tablefmt)
+    assert value in data_result
+    assert value in header_result
+    assert "&#124;" not in data_result
+    assert "&#124;" not in header_result
+
+
+@mark.parametrize(
+    ("tablefmt", "value", "expected"),
+    [
+        ("jira", "[Atlassian|https://atlassian.com]", "[Atlassian|https://atlassian.com]"),
+        ("jira", "!image.jpg|thumbnail!", "!image.jpg|thumbnail!"),
+        (
+            "jira",
+            "x | [T|https://a.com] | y",
+            "x &#124; [T|https://a.com] &#124; y",
+        ),
+        (
+            "jira",
+            "[one|https://a.com] | [two|https://b.com]",
+            "[one|https://a.com] &#124; [two|https://b.com]",
+        ),
+        ("jira", "[T|https://a.com|tip]", "[T|https://a.com|tip]"),
+        ("jira", "[f|^a.pdf]", "[f|^a.pdf]"),
+        ("jira", "if [ -f a || -f b ]", "if [ -f a &#124;&#124; -f b ]"),
+        ("jira", "Hi! a | b!", "Hi! a &#124; b!"),
+        ("jira", "x!=a|b!=c", "x!=a&#124;b!=c"),
+        ("jira", "[a|b]", "[a|b]"),
+        ("jira", "{code}a|b{code}", "{code}a|b{code}"),
+        ("jira", "{noformat}a|b{noformat}", "{noformat}a|b{noformat}"),
+        (
+            "jira",
+            "{panel:title=a|bgColor=#fff}b{panel}",
+            "{panel:title=a|bgColor=#fff}b{panel}",
+        ),
+        (
+            "jira",
+            "{code:title=x|borderStyle=solid}..{code}",
+            "{code:title=x|borderStyle=solid}..{code}",
+        ),
+        ("jira", "[text|ABC-1]", "[text|ABC-1]"),
+        ("jira", "{{a|b}}", "{{a&#124;b}}"),
+        ("jira", r"\[a|b]", r"\[a&#124;b]"),
+        ("jira", "[ a|b]", "[ a&#124;b]"),
+        ("jira", "{code}a|b", "{code}a&#124;b"),
+        (
+            "asciidoc",
+            "https://example.com[Example | site]",
+            r"https://example.com[Example \| site]",
+        ),
+        ("asciidoc", "*bold | text*", r"*bold \| text*"),
+        ("jira", r"x \| y", r"x \| y"),
+        ("asciidoc", r"x \| y", r"x \| y"),
+        ("jira", r"x \\| y", r"x \\&#124; y"),
+        ("asciidoc", r"x \\| y", r"x \\\| y"),
+    ],
+)
+def test_jira_and_asciidoc_escaping_preserves_markup(tablefmt, value, expected):
+    "Regression: Jira and AsciiDoc pipe escaping preserves valid markup (issue #588)"
+    data_result = tabulate([[value]], tablefmt=tablefmt)
+    header_result = tabulate([["x"]], headers=[value], tablefmt=tablefmt)
+    assert expected in data_result
+    assert expected in header_result
+
+
+def test_jira_unclosed_markup_complete_quickly():
+    "Regression: unclosed Jira markup does not cause quadratic escaping"
+    import os
+    import subprocess
+    import sys
+
+    payload = "\n".join(
+        (
+            "[a|" * 32000,
+            "!a.b|" * 20000,
+            "{code:a}|" * 20000,
+            "{panel:|" * 20000,
+        )
+    )
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = (
+        "import sys, tabulate; payloads = sys.stdin.read().splitlines(); "
+        "[tabulate.tabulate([[p]], tablefmt='jira') for p in payloads]; print('OK')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        input=payload,
+        capture_output=True,
+        text=True,
+        timeout=5,
+        cwd=repo_root,
+    )
+    assert result.returncode == 0, f"subprocess failed: {result.stderr}"
+    assert "OK" in result.stdout
+
+
+def test_mediawiki_escapes_only_outer_pipes_around_nested_spans():
+    "Regression: only outer pipes are escaped around nested wiki spans"
+    value = "x | [[File:a.png|{{b|c}}|d]] | y"
+    expected = "x &#124; [[File:a.png|{{b|c}}|d]] &#124; y"
+    assert expected in tabulate([[value]], tablefmt="mediawiki")
+    assert expected in tabulate([["x"]], headers=[value], tablefmt="mediawiki")
+
+
+@mark.parametrize(
+    ("value", "expected"),
+    [
+        ("[[ a | [[Main|home]] | b", "[[ a &#124; [[Main|home]] &#124; b"),
+        ("a ]] | b [[M|h]]", "a ]] &#124; b [[M|h]]"),
+    ],
+)
+def test_mediawiki_handles_unclosed_and_unopened_brackets(value, expected):
+    "Regression: bad wiki brackets do not hide outer pipes"
+    assert expected in tabulate([[value]], tablefmt="mediawiki")
+    assert expected in tabulate([["x"]], headers=[value], tablefmt="mediawiki")
+
+
+def test_mediawiki_escapes_separator_runs_inside_links():
+    "Regression: MediaWiki links escape pipe and bang separator runs"
+    value = "if [[ -f a || -f b ]]"
+    expected = "if [[ -f a &#124;&#124; -f b ]]"
+    assert expected in tabulate([[value]], tablefmt="mediawiki")
+    assert expected in tabulate([["x"]], headers=[value], tablefmt="mediawiki")
+
+    value = "[[ a !! b ]]"
+    assert value in tabulate([[value]], tablefmt="mediawiki")
+    header = tabulate([["x"]], headers=[value], tablefmt="mediawiki")
+    assert "[[ a &#33;&#33; b ]]" in header
+
+
+def test_textile_does_not_treat_email_addresses_as_code():
+    "Regression: pipes between email addresses are escaped in Textile"
+    value = "a@x.com | b@y.com"
+    expected = "a@x.com &#124; b@y.com"
+    assert expected in tabulate([[value]], tablefmt="textile")
+    assert expected in tabulate([["x"]], headers=[value], tablefmt="textile")
+
+
+def test_mediawiki_escapes_cell_attribute_pipe():
+    "Regression: MediaWiki cell attribute pipes are escaped (issue #499)"
+    result = tabulate([['style="color:red"| text']], tablefmt="mediawiki")
+    assert 'style="color:red"&#124; text' in result
+
+
+def test_mediawiki_unclosed_brackets_complete_quickly():
+    "Regression: unclosed wiki brackets do not cause quadratic escaping"
+    import os
+    import subprocess
+    import sys
+
+    payload = "\n".join(("[[" * 32000, "{{" * 32000))
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = (
+        "import sys, tabulate; payloads = sys.stdin.read().splitlines(); "
+        "[tabulate.tabulate([[p]], tablefmt='mediawiki') for p in payloads]; print('OK')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        input=payload,
+        capture_output=True,
+        text=True,
+        timeout=5,
+        cwd=repo_root,
+    )
+    assert result.returncode == 0, f"subprocess failed: {result.stderr}"
+    assert "OK" in result.stdout
+
+
+def test_mediawiki_escapes_only_header_bang_runs():
+    "Regression: a single MediaWiki header bang remains unchanged"
+    result = tabulate([["x"]], headers=["Hello!"], tablefmt="mediawiki")
+    assert "Hello!" in result
+    assert "&#33;" not in result
+
+
+def test_moinmoin_escapes_every_pipe_in_a_run():
+    "Regression: every pipe in a MoinMoin separator run is escaped"
+    result = tabulate([["a ||| b"]], tablefmt="moinmoin")
+    assert "a &#124;&#124;&#124; b" in result
+
+
 def test_no_data():
     "Output: table with no data"
     expected = "\n".join(["strings    numbers", "---------  ---------"])
@@ -2890,6 +3197,49 @@ def test_floatfmt_thousands():
     result = tabulate([["1.23456789"], [1.0], ["1,234.56"]], floatfmt=".3f", tablefmt="plain")
     expected = "   1.235\n   1.000\n1234.560"
     assert_equal(expected, result)
+
+
+def test_decimal_alignment_with_padded_thousands_separators():
+    "Regression: padded thousands-separated floats align at the decimal (issue #248)"
+    result = tabulate(
+        [[34454634.345], [3.0]],
+        headers=["doesnt work"],
+        floatfmt="17,.4f",
+        tablefmt="simple",
+    )
+    expected = "\n".join(
+        [
+            "      doesnt work",
+            "-----------------",
+            "  34,454,634.3450",
+            "           3.0000",
+        ]
+    )
+    assert_equal(expected, result)
+
+
+def test_padded_number_alignment_does_not_change_type_detection():
+    "Regression: decimal alignment does not reclassify blank or padded cells (issue #248)"
+    from tabulate import _isnumber_with_thousands_separator, _type
+
+    assert not _isnumber_with_thousands_separator("   ")
+    assert _type("  ") is str
+
+    blank = tabulate([[1.123456789], ["  "]])
+    assert "1.123456789" in blank
+    assert "1.12346" not in blank
+
+    integers = tabulate([[1000], ["  "], [12]], intfmt=",")
+    assert "1000" in integers
+    assert "1,000" not in integers
+
+    padded = tabulate([[" 1,234.5"], [" 12.25"]])
+    assert "1,234.5" in padded
+    assert "12.25" in padded
+
+    formatted = tabulate([[" 1,234.5"], [" 2.25"]], floatfmt=".1f")
+    assert "1,234.5" in formatted
+    assert "2.25" in formatted
 
 
 def test_floatfmt_multi():
@@ -3317,6 +3667,29 @@ def test_preserve_whitespace():
     test_table = [["  foo", " bar   ", "foo"]]
     expected = "\n".join(["h1    h2    h3", "----  ----  ----", "foo   bar   foo"])
     result = tabulate(test_table, table_headers, preserve_whitespace=False)
+    assert_equal(expected, result)
+
+
+def test_preserve_whitespace_keeps_table_borders_aligned():
+    "Regression: preserve_whitespace keeps leading spaces and aligned borders (issue #294)"
+    result = tabulate([["    foo"], ["bar"]], preserve_whitespace=True, tablefmt="rounded_outline")
+    lines = result.splitlines()
+    assert len({len(line) for line in lines}) == 1
+    assert "    foo" in result
+    assert "bar     " in result
+
+
+def test_pretty_disabled_alignment_with_colalign():
+    "Regression: pretty colalign keeps its existing behavior with stralign=None (#294)"
+    result = tabulate(
+        [["    foo ", "x"], ["bar", "yyyyy"]],
+        stralign=None,
+        colalign=["center", "right"],
+        tablefmt="pretty",
+    )
+    expected = "\n".join(
+        ["+-----+-------+", "| foo |     x |", "| bar | yyyyy |", "+-----+-------+"]
+    )
     assert_equal(expected, result)
 
 
