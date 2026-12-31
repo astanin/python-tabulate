@@ -61,6 +61,9 @@ tabular data. It has zero mandatory runtime dependencies.
     as a breaking change in the CHANGELOG. Document known edge cases and
     their workarounds. Every breaking change requires a clear reason and
     explicit maintainer approval.
+11. **Write CHANGELOG entries with one item per line.** Each entry must be
+    a single line (or a single bullet). Do not wrap entries across multiple
+    lines. This makes editing and merging easier and reduces conflicts.
 
 ## Commands
 
