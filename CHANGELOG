@@ -61,6 +61,11 @@
   now writes a colored `+5` as `5` (#600).
 
   OTHER CHANGES:
+  Escape literal `|` in `orgtbl` cells as `\vert{}`, so a pipe inside a
+  cell no longer splits it into extra cells. Input that used a raw pipe to
+  make extra cells will no longer do so. Known limits: in verbatim/code
+  spans (`=a|b=`, `~a|b~`) the escape stays literal text, and in link URLs
+  it is percent-encoded, so write `%7C` in URLs instead.
   Add support of the `Decimal` data type (formatted directly with
   `format(val, floatfmt)` instead of converting through `float(val)`,
   preserving exact precision).
