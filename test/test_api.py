@@ -2,7 +2,7 @@
 
 from tabulate import simple_separated_format, tabulate, tabulate_formats
 
-from common import skip
+from common import raises, skip
 
 try:
     from inspect import _empty, signature
@@ -65,3 +65,8 @@ def test_simple_separated_format_signature():
     assert type(simple_separated_format) is type(lambda: None)
     expected_sig = [("separator", _empty)]
     _check_signature(simple_separated_format, expected_sig)
+
+
+def test_unknown_tablefmt_raises():
+    with raises(ValueError):
+        tabulate([[1, 2]], tablefmt="not-a-format")
