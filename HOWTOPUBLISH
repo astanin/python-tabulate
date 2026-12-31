@@ -12,6 +12,7 @@ python -m build -s # update tabulate/_version.py
 rm -rf dist # clear stale artifacts from the untagged build
 python -m build -nswx .
 git push # wait for all CI builds to succeed
+# optional: run the pytest workflow manually to test on macOS
 git push --tags # if CI builds succeed
 twine upload --repository-url https://test.pypi.org/legacy/ dist/*
 twine upload dist/*
