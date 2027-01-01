@@ -1097,8 +1097,12 @@ def _isbool(string):
     >>> _isbool(1)
     False
     """
-    return type(string) is bool or (
-        isinstance(string, (bytes, str)) and string in ("True", "False")
+    return (
+        type(string) is bool
+        or (isinstance(string, (bytes, str)) and string in ("True", "False"))
+        # NumPy boolean scalars are not Python bools, but should still render as
+        # True/False instead of falling through to the numeric types.
+        or (type(string).__module__ == "numpy" and type(string).__name__ in ("bool", "bool_"))
     )
 
 

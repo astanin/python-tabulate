@@ -370,6 +370,32 @@ def test_boolean_columns():
     assert_equal(expected, result)
 
 
+def test_numpy_boolean_columns():
+    "Regression: NumPy boolean cells render as True/False, not as floats."
+    try:
+        import numpy as np
+    except ImportError:
+        raise skip("test_numpy_boolean_columns is skipped") from None
+
+    data = np.array([[True, False], [False, True]])
+    expected = "True   False\nFalse  True"
+    result = tabulate(data, tablefmt="plain", floatfmt=".2f")
+    assert_equal(expected, result)
+
+
+def test_pandas_boolean_columns():
+    "Regression: boolean DataFrame columns render as True/False, not as 1/0."
+    try:
+        import pandas as pd
+    except ImportError:
+        raise skip("test_pandas_boolean_columns is skipped") from None
+
+    data = pd.DataFrame({"ok": [True, False]})
+    expected = "ok\nTrue\nFalse"
+    result = tabulate(data, headers="keys", tablefmt="plain", showindex="never")
+    assert_equal(expected, result)
+
+
 def test_ansi_color_bold_and_fgcolor():
     "Regression: set ANSI color and bold face together (issue #65)"
     table = [["1", "2", "3"], ["4", "\x1b[1;31m5\x1b[1;m", "6"], ["7", "8", "9"]]
