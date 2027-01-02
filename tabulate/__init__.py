@@ -2655,6 +2655,8 @@ def _expand_numparse(disable_numparse, column_count):
     and everything else is True.
     If `disable_numparse` is a bool, then the returned list is all the same.
     """
+    if column_count == 0:
+        return []
     if isinstance(disable_numparse, Iterable):
         numparses = [True] * column_count
         for index in disable_numparse:

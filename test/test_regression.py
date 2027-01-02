@@ -565,6 +565,18 @@ def test_empty_table_with_colalign():
     assert_equal(expected, table)
 
 
+def test_empty_table_with_selective_numparse():
+    "Regression: per-column number parsing options work with no data rows."
+    result = tabulate([], headers=["id", "count"], disable_numparse=[1])
+    assert_equal("id    count\n----  -------", result)
+
+
+def test_empty_columns_with_selective_numparse_and_wrapping():
+    "Regression: wrapping an empty column still renders its header."
+    result = tabulate({"x": []}, headers="keys", maxcolwidths=100, disable_numparse=[0])
+    assert_equal("x\n---", result)
+
+
 def test_empty_table_with_maxheadercolwidths():
     "Regression: empty table with maxheadercolwidths kwarg (issue #365)"
     result = tabulate([], headers=["one", "two", "three"], maxheadercolwidths=5)
