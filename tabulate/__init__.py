@@ -17,12 +17,12 @@ import warnings
 
 try:
     import wcwidth  # optional wide-character (CJK) support
-except ImportError:
+except ImportError:  # pragma: no cover
     wcwidth = None
 
 try:
     __version__ = version("tabulate")  # installed package
-except PackageNotFoundError:
+except PackageNotFoundError:  # pragma: no cover
     try:
         from ._version import version as __version__  # editable / source checkout
     except ImportError:
@@ -66,7 +66,18 @@ class DataRow:
     begin: str
     sep: str
     end: str
-    escape_map: dict = None
+    escape_map: dict | Callable = None
+
+
+def _with_escape_map(rowfmt, escape_map):
+    rowfmt.escape_map = escape_map
+    return rowfmt
+
+
+def _apply_escape_map(value, escape_map):
+    if callable(escape_map):
+        return escape_map(value)
+    return "".join(escape_map.get(ch, ch) for ch in value)
 
 
 # A table structure is supposed to be:
@@ -329,6 +340,124 @@ _latex_row = DataRow("", "&", "\\\\", LATEX_ESCAPE_RULES)
 
 GITHUB_ESCAPE_RULES = {r"|": r"\|"}
 
+_JIRA_MARKUP = re.compile(
+    r"((?<!\\)\{code(?::[^{}\n]*)?\}(?:(?!\{code)[\s\S])*\{code\}"
+    r"|(?<!\\)\{noformat(?::[^{}\n]*)?\}(?:(?!\{noformat)[\s\S])*\{noformat\}"
+    r"|(?<!\\)\{panel:[^{}\n]*\}"
+    r"|(?<!\\)\[[^\s\[\]|][^\[\]\n]*\]"
+    r"|(?<![\\!\w])![^\s!|]+\.[A-Za-z0-9]+\|[^!|\n]+!)"
+)
+_WIKI_BRACKETS = re.compile(r"\[\[|\]\]|\{\{|\}\}")
+_WIKI_OPENERS = {"]]": "[[", "}}": "{{"}
+_TEXTILE_CODE_SPANS = re.compile(r"((?<!\w)@[^@]*@)")
+_MOIN_PIPE_SEPARATORS = re.compile(r"\|(?=\|)|(?<=\|)\|")
+_MEDIAWIKI_BANG_SEPARATORS = re.compile(r"!(?=!)|(?<=!)!")
+
+
+def _wiki_spans(text):
+    """Return (start, end) of the outermost balanced [[...]] and {{...}} spans."""
+    spans = []
+    stack = []
+    depth = {"[[": 0, "{{": 0}
+    for match in _WIKI_BRACKETS.finditer(text):
+        token = match.group(0)
+        if token in depth:
+            stack.append((token, match.start()))
+            depth[token] += 1
+            continue
+        opener = _WIKI_OPENERS[token]
+        if not depth[opener]:
+            continue
+        while True:
+            found, start = stack.pop()
+            depth[found] -= 1
+            if found == opener:
+                break
+        while spans and spans[-1][0] > start:
+            spans.pop()
+        spans.append((start, match.end()))
+    return spans
+
+
+def _escape_outside_spans(text, spans, escape):
+    parts = spans.split(text)
+    parts[::2] = [escape(part) for part in parts[::2]]
+    return "".join(parts)
+
+
+def _escape_wiki(text, outside_escape, link_escape=None):
+    parts = []
+    pos = 0
+    for start, end in _wiki_spans(text):
+        parts.append(outside_escape(text[pos:start]))
+        span = text[start:end]
+        if link_escape is None or span.startswith("{{"):
+            parts.append(span)
+        else:
+            parts.append(link_escape(span))
+        pos = end
+    parts.append(outside_escape(text[pos:]))
+    return "".join(parts)
+
+
+def _escape_html_pipes(text):
+    return text.replace("|", "&#124;")
+
+
+def _escape_unescaped_pipes(text, replacement):
+    parts = []
+    backslashes = 0
+    for char in text:
+        if char == "|" and backslashes % 2 == 0:
+            parts.append(replacement)
+        else:
+            parts.append(char)
+        if char == "\\":
+            backslashes += 1
+        else:
+            backslashes = 0
+    return "".join(parts)
+
+
+def _escape_jira_text(text):
+    return _escape_unescaped_pipes(text, "&#124;")
+
+
+def _escape_jira(text):
+    return _escape_outside_spans(text, _JIRA_MARKUP, _escape_jira_text)
+
+
+def _escape_asciidoc(text):
+    return _escape_unescaped_pipes(text, r"\|")
+
+
+def _escape_moinmoin_text(text):
+    return _MOIN_PIPE_SEPARATORS.sub("&#124;", text)
+
+
+def _escape_mediawiki_header_text(text):
+    return _MEDIAWIKI_BANG_SEPARATORS.sub("&#33;", _escape_html_pipes(text))
+
+
+def _escape_mediawiki_link_header_text(text):
+    return _MEDIAWIKI_BANG_SEPARATORS.sub("&#33;", _escape_moinmoin_text(text))
+
+
+def _escape_moinmoin(text):
+    return _escape_wiki(text, _escape_moinmoin_text)
+
+
+def _escape_mediawiki(text):
+    return _escape_wiki(text, _escape_html_pipes, _escape_moinmoin_text)
+
+
+def _escape_mediawiki_header(text):
+    return _escape_wiki(text, _escape_mediawiki_header_text, _escape_mediawiki_link_header_text)
+
+
+def _escape_textile(text):
+    return _escape_outside_spans(text, _TEXTILE_CODE_SPANS, _escape_html_pipes)
+
 
 def _rst_escape_first_column(rows, headers):
     def escape_empty(val):
@@ -545,8 +674,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=None,
-        headerrow=DataRow("||", "||", "||"),
-        datarow=DataRow("|", "|", "|"),
+        headerrow=DataRow("||", "||", "||", _escape_jira),
+        datarow=DataRow("|", "|", "|", _escape_jira),
         padding=1,
         with_header_hide=None,
     ),
@@ -600,8 +729,10 @@ _table_formats = {
         linebelowheader=Line("|-", "", "", ""),
         linebetweenrows=Line("|-", "", "", ""),
         linebelow=Line("|}", "", "", ""),
-        headerrow=partial(_mediawiki_row_with_attrs, "!"),
-        datarow=partial(_mediawiki_row_with_attrs, "|"),
+        headerrow=_with_escape_map(
+            partial(_mediawiki_row_with_attrs, "!"), _escape_mediawiki_header
+        ),
+        datarow=_with_escape_map(partial(_mediawiki_row_with_attrs, "|"), _escape_mediawiki),
         padding=0,
         with_header_hide=None,
     ),
@@ -610,8 +741,10 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=None,
-        headerrow=partial(_moin_row_with_attrs, "||", header="'''"),
-        datarow=partial(_moin_row_with_attrs, "||"),
+        headerrow=_with_escape_map(
+            partial(_moin_row_with_attrs, "||", header="'''"), _escape_moinmoin
+        ),
+        datarow=_with_escape_map(partial(_moin_row_with_attrs, "||"), _escape_moinmoin),
         padding=1,
         with_header_hide=None,
     ),
@@ -690,8 +823,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=None,
-        headerrow=DataRow("|_. ", "|_.", "|"),
-        datarow=_textile_row_with_attrs,
+        headerrow=DataRow("|_. ", "|_.", "|", _escape_textile),
+        datarow=_with_escape_map(_textile_row_with_attrs, _escape_textile),
         padding=1,
         with_header_hide=None,
     ),
@@ -700,8 +833,8 @@ _table_formats = {
         linebelowheader=None,
         linebetweenrows=None,
         linebelow=Line("|====", "", "", ""),
-        headerrow=partial(_asciidoc_row, True),
-        datarow=partial(_asciidoc_row, False),
+        headerrow=_with_escape_map(partial(_asciidoc_row, True), _escape_asciidoc),
+        datarow=_with_escape_map(partial(_asciidoc_row, False), _escape_asciidoc),
         padding=1,
         with_header_hide=["lineabove"],
     ),
@@ -754,8 +887,8 @@ multiline_formats = {
 #       - tsv: TBD
 #       - textile: Replace \n with <br/> (must be well-formed XML)
 
-_multiline_codes = re.compile(r"\r|\n|\r\n")
-_multiline_codes_bytes = re.compile(b"\r|\n|\r\n")
+_multiline_codes = re.compile(r"\r\n|\r|\n")
+_multiline_codes_bytes = re.compile(b"\r\n|\r|\n")
 
 # Handle ANSI escape sequences for both control sequence introducer (CSI) and
 # operating system command (OSC). Both of these begin with 0x1b (or octal 033),
@@ -779,11 +912,11 @@ _multiline_codes_bytes = re.compile(b"\r|\n|\r\n")
 # OSC: ESC followed by the ']' character (0x5d)
 # params: 0..n optional key value pairs separated by ':' (e.g. foo=bar:baz=qux:abc=123)
 # URI: the actual URI with protocol scheme (e.g. https://, file://, ftp://)
-# ST: ESC followed by the '\' character (0x5c)
+# ST: ESC followed by the '\' character (0x5c), or BEL (0x07)
 _esc = r"\x1b"
 _csi = rf"{_esc}\["
 _osc = rf"{_esc}\]"
-_st = rf"{_esc}\\"
+_st = rf"(?:{_esc}\\|\x07)"
 
 _ansi_escape_pat = rf"""
     (
@@ -795,17 +928,28 @@ _ansi_escape_pat = rf"""
     |
         # terminal hyperlinks
         {_osc}8;        # OSC opening
-        (\w+=\w+:?)*    # key=value params list (submatch 2)
+        ([^{_esc};\x07]*)  # params: anything but ESC, BEL, or ; (submatch 2)
         ;               # delimiter
-        ([^{_esc}]+)    # URI - anything but ESC (submatch 3)
+        ([^{_esc}\x07]*)   # URI: anything but ESC or BEL (submatch 3)
         {_st}           # ST
-        ([^{_esc}]+)    # link text - anything but ESC (submatch 4)
-        {_osc}8;;{_st}  # "closing" OSC sequence
+    |
+        # bare ESC sequences (e.g. charset selection like ESC ( B)
+        {_esc}         # ESC
+        [\x20-\x2f]+   # intermediate bytes (at least one, to avoid matching CSI/OSC openers)
+        [\x30-\x7e]    # final byte
     )
 """
 _ansi_codes = re.compile(_ansi_escape_pat, re.VERBOSE)
 _ansi_codes_bytes = re.compile(_ansi_escape_pat.encode("utf8"), re.VERBOSE)
 _ansi_color_reset_code = "\033[0m"
+_osc8_close = "\033]8;;\033\\"
+
+
+def _osc8_close_for(opening):
+    if opening.endswith("\x07"):
+        return "\x1b]8;;\x07"
+    return _osc8_close
+
 
 _float_with_thousands_separators = re.compile(
     r"^(([+-]?[0-9]{1,3})(?:,([0-9]{3}))*)?(?(1)\.[0-9]*|\.[0-9]+)?$"
@@ -869,7 +1013,7 @@ def _isconvertible(conv, string):
     try:
         conv(string)
         return True
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         return False
 
 
@@ -1021,9 +1165,11 @@ def _afterpoint(string):
     2
     >>> _afterpoint("123,456.78")
     2
+    >>> _afterpoint(" 123,456.78")
+    2
 
     """
-    if _isnumber(string) or _isnumber_with_thousands_separator(string):
+    if _isnumber(string) or _isnumber_with_thousands_separator(string.lstrip()):
         if _isint(string):
             return -1
         else:
@@ -1077,9 +1223,8 @@ def _padnone(ignore_width, s):
 def _strip_ansi(s):
     r"""Remove ANSI escape sequences, both CSI (color codes, etc) and OSC hyperlinks.
 
-    CSI sequences are simply removed from the output, while OSC hyperlinks are replaced
-    with the link text. Note: it may be desirable to show the URI instead but this is not
-    supported.
+    CSI and OSC sequences are removed from the output. Link text is preserved.
+    Note: it may be desirable to show the URI instead but this is not supported.
 
     >>> repr(_strip_ansi('\x1B]8;;https://example.com\x1B\\This is a link\x1B]8;;\x1B\\'))
     "'This is a link'"
@@ -1089,9 +1234,9 @@ def _strip_ansi(s):
 
     """
     if isinstance(s, str):
-        return _ansi_codes.sub(r"\4", s)
+        return _ansi_codes.sub("", s)
     else:  # a bytestring
-        return _ansi_codes_bytes.sub(r"\4", s)
+        return _ansi_codes_bytes.sub(b"", s)
 
 
 def _visible_width(s):
@@ -1299,6 +1444,22 @@ def _column_type(strings, has_invisible=True, numparse=True):
     return reduce(_more_generic, types, bool)
 
 
+def _replace_visible(val, raw_val, formatted_val):
+    """Replace raw_val with formatted_val only in the visible text after leading ANSI codes.
+
+    This avoids corrupting digits inside ANSI color codes or OSC 8 hyperlink URLs.
+    Returns val unchanged if raw_val does not appear immediately after the leading codes.
+    """
+    pos = 0
+    for match in _ansi_codes.finditer(val):
+        if match.start() != pos:
+            break
+        pos = match.end()
+    if not val.startswith(raw_val, pos):
+        return val
+    return val[:pos] + formatted_val + val[pos + len(raw_val) :]
+
+
 def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
     """Format a value according to its deduced type.  Empty values are deemed valid for any type.
 
@@ -1319,16 +1480,16 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
     if valtype is str:
         return f"{val}"
     elif valtype is int:
+        if isinstance(val, bytes):
+            val = str(val, "utf-8", errors="replace")
         if isinstance(val, str):
-            val_striped = val.encode("unicode_escape").decode("utf-8")
-            colored = re.search(r"(\\[xX]+[0-9a-fA-F]+\[\d+[mM]+)([0-9.]+)(\\.*)$", val_striped)
-            if colored:
-                total_groups = len(colored.groups())
-                if total_groups == 3:
-                    digits = colored.group(2)
-                    if digits.isdigit():
-                        val_new = colored.group(1) + format(int(digits), intfmt) + colored.group(3)
-                        val = val_new.encode("utf-8").decode("unicode_escape")
+            raw_val = _strip_ansi(val)
+            if raw_val != val and (intfmt or raw_val.isdigit()):
+                try:
+                    formatted_val = format(int(raw_val), intfmt)
+                except (ValueError, TypeError, OverflowError):
+                    return f"{val}"
+                val = _replace_visible(val, raw_val, formatted_val)
             intfmt = ""
         return format(val, intfmt)
     elif valtype is bytes:
@@ -1342,9 +1503,14 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
             raw_val = _strip_ansi(val)
             try:
                 formatted_val = format(float(raw_val), floatfmt)
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, OverflowError):
                 return f"{val}"
-            return val.replace(raw_val, formatted_val)
+            if isinstance(val, bytes):
+                # Decode to str so downstream alignment code works uniformly.
+                # raw_val has the same type as val (from _strip_ansi).
+                val = val.decode("utf-8", errors="replace")
+                raw_val = raw_val.decode("utf-8", errors="replace")
+            return _replace_visible(val, raw_val, formatted_val)
         else:
             if isinstance(val, str) and "," in val:
                 val = val.replace(",", "")  # handle thousands-separators
@@ -1352,7 +1518,7 @@ def _format(val, valtype, floatfmt, intfmt, missingval="", has_invisible=True):
                 return format(val, floatfmt)
             try:
                 return format(float(val), floatfmt)
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, OverflowError):
                 return f"{val}"
     else:
         return f"{val}"
@@ -1401,12 +1567,12 @@ def _prepend_row_index(rows, index):
     """Add a left-most index column."""
     if index is None or index is False:
         return rows
-    if isinstance(index, Sized) and len(index) != len(rows):
+    sans_rows, separating_lines = _remove_separating_lines(rows)
+    if isinstance(index, Sized) and len(index) not in (len(sans_rows), len(rows)):
         raise ValueError(
             "index must be as long as the number of data rows: "
-            f"len(index)={len(index)} len(rows)={len(rows)}"
+            f"len(index)={len(index)} len(rows)={len(sans_rows)}"
         )
-    sans_rows, separating_lines = _remove_separating_lines(rows)
     new_rows = []
     index_iter = iter(index)
     for row in sans_rows:
@@ -1492,6 +1658,7 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
             # for DataFrames add an index per default
             index = list(tabular_data.index)
             rows = [list(row) for row in vals]
+            index = [value for value, row in zip(index, rows) if not _is_separating_line(row)]
         else:
             raise ValueError("tabular data doesn't appear to be a dict or a DataFrame")
 
@@ -1570,8 +1737,15 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
             ]
 
         elif headers == "keys" and len(rows) > 0:
-            # keys are column indices
-            headers = list(map(str, range(len(rows[0]))))
+            # keys are column indices — find first non-separating data row
+            for i, r in enumerate(rows):
+                if not _is_separating_line(r):
+                    if not isinstance(r, list):
+                        rows[i] = list(r)
+                    headers = list(map(str, range(len(rows[i]))))
+                    break
+            else:
+                headers = []
 
     # take headers from the first row if necessary
     if headers == "firstrow" and len(rows) > 0:
@@ -1599,7 +1773,7 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
         rows = _prepend_row_index(rows, showindex)
     elif showindex == "always" or (_bool(showindex) and not showindex_is_a_str):
         if index is None:
-            index = list(range(len(rows)))
+            index = list(range(sum(not _is_separating_line(row) for row in rows)))
         rows = _prepend_row_index(rows, index)
     elif showindex == "never" or (not _bool(showindex) and not showindex_is_a_str):
         pass
@@ -1607,7 +1781,11 @@ def _normalize_tabular_data(tabular_data, headers, showindex="default"):
     # pad with empty headers for initial columns if necessary
     headers_pad = 0
     if headers and len(rows) > 0:
-        headers_pad = max(0, len(rows[0]) - len(headers))
+        max_row_len = max(
+            (len(r) for r in rows if not _is_separating_line(r)),
+            default=0,
+        )
+        headers_pad = max(0, max_row_len - len(headers))
         headers = [""] * headers_pad + headers
 
     return rows, headers, headers_pad
@@ -1642,24 +1820,11 @@ def _wrap_text_to_colwidths(
                     break_long_words=break_long_words,
                     break_on_hyphens=break_on_hyphens,
                 )
-                # Cast based on our internal type handling. Any future custom
-                # formatting of types (such as datetimes) may need to be more
-                # explicit than just `str` of the object. Also doesn't work for
-                # custom floatfmt/intfmt, nor with any missing/blank cells.
-                casted_cell = (
-                    missingval
-                    if cell is None
-                    else (
-                        str(cell)
-                        if cell == "" or _isnumber(cell)
-                        else str(_type(cell, numparse)(cell))
-                    )
-                )
-                wrapped = [
-                    "\n".join(wrapper.wrap(line))
-                    for line in casted_cell.splitlines()
-                    if line.strip() != ""
-                ]
+                # Convert cell to string for wrapping. Do NOT call
+                # _type(...)(cell) as a constructor — _type returns a column
+                # category, not a safe value caster (issues #428, #448).
+                casted_cell = missingval if cell is None else _to_str(cell)
+                wrapped = ["\n".join(wrapper.wrap(line)) for line in casted_cell.splitlines()]
                 new_row.append("\n".join(wrapped))
             else:
                 new_row.append(cell)
@@ -1775,6 +1940,9 @@ def tabulate(
     everything else to the left. Possible column alignments
     (`numalign`, `stralign`) are: "right", "center", "left", "decimal"
     (only for `numalign`), and None (to disable alignment).
+    Use `preserve_whitespace=True` to keep leading and trailing whitespace
+    without disabling alignment. This keeps cell padding and table borders
+    aligned. `stralign=None` disables alignment and may leave rows ragged.
 
     `colglobalalign` allows for global alignment of columns, before any
         specific override from `colalign`. Possible values are: None
@@ -2372,6 +2540,23 @@ def tabulate(
         is_multiline = False
     width_fn = _choose_width_fn(has_invisible, enable_widechars, is_multiline)
 
+    # Resolve tablefmt to a TableFormat early so we can apply escape_map
+    # before width calculation (issue #244). Escaping after padding causes
+    # column misalignment because escaped cells become wider.
+    if not isinstance(tablefmt, TableFormat):
+        fmt = _table_formats.get(tablefmt, _table_formats["simple"])
+    else:
+        fmt = tablefmt
+    data_escape_map = getattr(fmt.datarow, "escape_map", None)
+    header_escape_map = getattr(fmt.headerrow, "escape_map", None)
+
+    # Apply escape_map after _format() converts cells to strings but before
+    # width measurement, so escaped widths are accounted for (issue #244).
+    if data_escape_map:
+        cols = [[_apply_escape_map(cell, data_escape_map) for cell in c] for c in cols]
+    if header_escape_map and headers:
+        headers = [_apply_escape_map(h, header_escape_map) for h in headers]
+
     # align columns
     # first set global alignment
     if colglobalalign is not None:  # if global alignment provided
@@ -2419,7 +2604,7 @@ def tabulate(
         if headersglobalalign is not None:  # if global alignment provided
             aligns_headers = [headersglobalalign] * len(t_cols)
         else:  # default
-            aligns_headers = aligns or [stralign] * len(headers)
+            aligns_headers = aligns.copy() or [stralign] * len(headers)
         # then specific header alignments
         if headersalign is not None:
             assert isinstance(headersalign, Iterable)
@@ -2494,8 +2679,9 @@ def _expand_iterable(original, num_desired, default):
     If `original` is not a list to begin with (i.e. scalar value) a list of
     length `num_desired` completely populated with `default will be returned
     """
-    if isinstance(original, Iterable) and not isinstance(original, str):
-        return original + [default] * (num_desired - len(original))
+    if isinstance(original, Iterable) and not isinstance(original, (str, bytes)):
+        orig = list(original)
+        return orig + [default] * (num_desired - len(orig))
     else:
         return [default] * num_desired
 
@@ -2516,18 +2702,10 @@ def _build_simple_row(padded_cells: list[list], rowfmt: DataRow) -> str:
     begin = rowfmt.begin
     sep = rowfmt.sep
     end = rowfmt.end
-    escape_map: dict = rowfmt.escape_map
 
-    if escape_map:
-
-        def escape_char(c):
-            return escape_map.get(c, c)
-
-        escaped_cells = ["".join(map(escape_char, cell)) for cell in padded_cells]
-    else:
-        escaped_cells = padded_cells
-
-    return (begin + sep.join(escaped_cells) + end).rstrip()
+    # escape_map is applied earlier in tabulate() before width calculation
+    # (issue #244), so cells arriving here are already escaped.
+    return (begin + sep.join(padded_cells) + end).rstrip()
 
 
 def _build_row(
@@ -2645,7 +2823,10 @@ def _format_table(
 
     if rows and fmt.linebetweenrows and "linebetweenrows" not in hidden:
         # initial rows with a line below
-        for row, ralign in zip(rows[:-1], rowaligns):
+        # rowaligns is sized to data rows only (before SEPARATING_LINEs were
+        # reinserted), so advance it only for non-separating rows (issue #508)
+        rowalign_iter = iter(rowaligns)
+        for row in rows[:-1]:
             if row != SEPARATING_LINE:
                 append_row(
                     lines,
@@ -2653,18 +2834,20 @@ def _format_table(
                     padded_widths,
                     colaligns,
                     fmt.datarow,
-                    rowalign=ralign,
+                    rowalign=next(rowalign_iter, None),
                 )
             _append_line(lines, padded_widths, colaligns, fmt.linebetweenrows)
         # the last row without a line below
-        append_row(
-            lines,
-            pad_row(rows[-1], pad),
-            padded_widths,
-            colaligns,
-            fmt.datarow,
-            rowalign=rowaligns[-1],
-        )
+        last_row = rows[-1]
+        if last_row != SEPARATING_LINE:
+            append_row(
+                lines,
+                pad_row(last_row, pad),
+                padded_widths,
+                colaligns,
+                fmt.datarow,
+                rowalign=next(rowalign_iter, None),
+            )
     else:
         separating_line = (
             fmt.linebetweenrows
@@ -2707,6 +2890,20 @@ class _CustomTextWrap(textwrap.TextWrapper):
         self.max_lines = None  # For python2 compatibility
         textwrap.TextWrapper.__init__(self, *args, **kwargs)
 
+    def _split(self, text):
+        inside = set()
+        for match in _ansi_codes.finditer(text):
+            inside.update(range(match.start() + 1, match.end()))
+        parts = []
+        pos = 0
+        for chunk in super()._split(text):
+            if pos in inside:
+                parts[-1].append(chunk)
+            else:
+                parts.append([chunk])
+            pos += len(chunk)
+        return ["".join(part) for part in parts]
+
     @staticmethod
     def _len(item):
         """Custom len that gets console column width for wide
@@ -2718,27 +2915,30 @@ class _CustomTextWrap(textwrap.TextWrapper):
             return len(stripped)
 
     def _update_lines(self, lines, new_line):
-        """Adds a new line to the list of lines the text is being wrapped into
-        This function will also track any ANSI color codes in this string as well
-        as add any colors from previous lines order to preserve the same formatting
-        as a single unwrapped string.
-        """
+        """Add a line and preserve active ANSI codes across wrapped lines."""
         code_matches = list(_ansi_codes.finditer(new_line))
-        color_codes = [code.string[code.span()[0] : code.span()[1]] for code in code_matches]
-
-        # Add color codes from earlier in the unwrapped line, and then track any new ones we add.
         new_line = "".join(self._active_codes) + new_line
 
-        for code in color_codes:
-            if code != _ansi_color_reset_code:
+        for match in code_matches:
+            code = match.group(0)
+            if code == _ansi_color_reset_code:
+                self._active_codes = [
+                    active for active in self._active_codes if not active.startswith("\x1b[")
+                ]
+            elif match.group(3) is not None:
+                self._active_codes = [
+                    active for active in self._active_codes if not active.startswith("\x1b]")
+                ]
+                if match.group(3):
+                    self._active_codes.append(code)
+            else:
                 self._active_codes.append(code)
-            else:  # A single reset code resets everything
-                self._active_codes = []
 
-        # Always ensure each line is color terminated if any colors are
-        # still active, otherwise colors will bleed into other cells on the console
-        if len(self._active_codes) > 0:
-            new_line = new_line + _ansi_color_reset_code
+        active_osc = next((code for code in self._active_codes if code.startswith("\x1b]")), None)
+        if active_osc is not None:
+            new_line += _osc8_close_for(active_osc)
+        if any(code.startswith("\x1b[") for code in self._active_codes):
+            new_line += _ansi_color_reset_code
 
         lines.append(new_line)
 
@@ -2767,15 +2967,16 @@ class _CustomTextWrap(textwrap.TextWrapper):
             stripped_chunk = _strip_ansi(chunk)
             while i <= len(stripped_chunk) and self._len(stripped_chunk[:i]) <= space_left:
                 i = i + 1
-            # Always consume at least one character so _wrap_chunks makes
-            # progress even when the first character is wider than space_left
-            # (e.g. a 2-column CJK char in a 1-column-wide slot).
-            i = max(i, 2)
+            # Consume one character on an empty line if its width exceeds space_left.
+            # This keeps _wrap_chunks making progress.
+            if i == 1 and not cur_line and stripped_chunk:
+                i = 2
             # Consider escape codes when breaking words up
             total_escape_len = 0
             last_group = 0
             if _ansi_codes.search(chunk) is not None:
-                for group, _, _, _ in _ansi_codes.findall(chunk):
+                for match in _ansi_codes.finditer(chunk):
+                    group = match.group(0)
                     escape_len = len(group)
                     if group in chunk[last_group : i + total_escape_len + escape_len - 1]:
                         total_escape_len += escape_len
@@ -2901,7 +3102,12 @@ class _CustomTextWrap(textwrap.TextWrapper):
         return lines
 
 
-if __name__ == "__main__":
-    from .cli import _main
+def _main():
+    """Backward-compatible alias for the CLI entry point (moved to tabulate.cli)."""
+    from .cli import _main as _cli_main
 
+    _cli_main()
+
+
+if __name__ == "__main__":  # pragma: no cover
     _main()
