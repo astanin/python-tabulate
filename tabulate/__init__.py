@@ -2952,9 +2952,13 @@ class _CustomTextWrap(textwrap.TextWrapper):
         # If we're allowed to break long words, then do so: put as much
         # of the next chunk onto the current line as will fit.
         if self.break_long_words and space_left > 0:
-            # Tabulate Custom: Build the string up piece-by-piece in order to
-            # take each charcter's width into account
             chunk = reversed_chunks[-1]
+            # Printable ASCII takes one column per character and contains no escapes.
+            if isinstance(space_left, int) and chunk.isascii() and chunk.isprintable():
+                cur_line.append(chunk[:space_left])
+                reversed_chunks[-1] = chunk[space_left:]
+                return
+
             i = 1
             # Only count printable characters, so strip_ansi first, index later.
             stripped_chunk = _strip_ansi(chunk)

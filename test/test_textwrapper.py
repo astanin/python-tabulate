@@ -44,6 +44,11 @@ def test_wrap_longword_non_wide():
         )
 
 
+def test_wrap_ascii_word_on_partly_filled_line():
+    result = tabulate([["id ABCDEFGHIJKLMN"]], tablefmt="plain", maxcolwidths=[8])
+    assert result == "id ABCDE\nFGHIJKLM\nN"
+
+
 def test_wrap_wide_char_multiword():
     """TextWrapper: wrapping support for wide characters with multiple words"""
     try:
