@@ -50,6 +50,7 @@
   Use `colalign` to align body cells.
   `maxcolwidths` now keeps blank lines in cells, so rows can be taller (#440).
   CRLF in a header is now one line break, not two (#488).
+  Align cells with line breaks or ANSI colors in the missing value text (#542).
   Default DataFrame index labels now stay with their rows when the table has separating lines (#464).
   A `showindex` list can have one value for each data row.
   A list with one value for each row, separating lines included, is still accepted and gives the same output as before.
